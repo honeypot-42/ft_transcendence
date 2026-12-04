@@ -1,4 +1,7 @@
 import { randomBytes } from 'node:crypto';
+import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigModule, ConfigService, ConfigType } from '@nestjs/config';
+import { appConfig, jwtConfig } from './configuration';
 import { configSchema } from './config.schema';
 
 /* 
@@ -50,22 +53,22 @@ function expectInvalid(
 
 describe('configSchema', () => {
   describe('valid environment', () => {
-    // Test 1: to validate the enviromnt of validEnv() he have to pass without errors
+    // Test 1: the environment from validEnv() must pass without errors
     it('passes validation', () => {
       expectValid(validEnv());
     });
-    // Test 2: if NODE_ENV and PORT are missed, Joi put their valors by default
+    // Test 2: if NODE_ENV and PORT are missing, Joi applies their default values
     it('applies the defaults of NODE_ENV and PORT', () => {
       const env = validEnv(); // valid environment
       delete env.NODE_ENV;
       delete env.PORT;
 
-      const value = expectValid(env); // valid and return the data with default aplicated
+      const value = expectValid(env); // valid and returns the data with the defaults applied
 
-      expect(value.NODE_ENV).toBe('development'); // .default('develoment') of schema
+      expect(value.NODE_ENV).toBe('development'); // .default('development') of schema
       expect(value.PORT).toBe(3001);
     });
-    // Test 3: Joi converts the string '4000' at number 4000
+    // Test 3: Joi converts the string '4000' to the number 4000
     it('converts PORT to a number', () => {
       const value = expectValid({ ...validEnv(), PORT: '4000' });
       expect(value.PORT).toBe(4000);
@@ -73,7 +76,7 @@ describe('configSchema', () => {
   });
   describe('JWT_SECRET', () => {
     // 63 chars must fail
-    it('rejects a secret of a 63 characters', () => {
+    it('rejects a secret of 63 characters', () => {
       expectInvalid(
         { ...validEnv(), JWT_SECRET: 'a'.repeat(63) },
         'JWT_SECRET',
@@ -171,5 +174,69 @@ describe('configSchema', () => {
       delete env[key];
       expectInvalid(env, key);
     });
+  });
+});
+
+describe('ConfigModule.forRoot', () => {
+  // Saves the real process.env to restore it after each test
+  const ORIGINAL_ENV = process.env;
+  // The env of the current test, to compare it with the injected values
+  let env: Record<string, string>;
+
+  beforeEach(() => {
+    // Valid env from validEnv(), with a PORT different from the default
+    env = { ...validEnv(), PORT: '4000' };
+    process.env = { ...ORIGINAL_ENV, ...env };
+  });
+
+  afterEach(() => {
+    // Puts back the original env so no test leaks into another
+    process.env = ORIGINAL_ENV;
+  });
+
+  // Builds a Nest module with the same ConfigModule setup as AppModule
+  function compileConfigModule(): Promise<TestingModule> {
+    return Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          ignoreEnvFile: true, // never read the real ../.env
+          load: [appConfig, jwtConfig],
+          validationSchema: configSchema,
+        }),
+      ],
+    }).compile();
+  }
+
+  it('injects appConfig with the values from the env', async () => {
+    const moduleRef = await compileConfigModule();
+
+    // appConfig.KEY is the injection token created by registerAs('app')
+    const app = moduleRef.get<ConfigType<typeof appConfig>>(appConfig.KEY);
+
+    expect(app).toEqual({ nodeEnv: 'test', port: 4000 });
+  });
+
+  it('injects jwtConfig with the values from the env', async () => {
+    const moduleRef = await compileConfigModule();
+
+    const jwt = moduleRef.get<ConfigType<typeof jwtConfig>>(jwtConfig.KEY);
+
+    expect(jwt).toEqual({ secret: env.JWT_SECRET, expiresIn: '15m' });
+  });
+
+  it('exposes the namespaces through ConfigService', async () => {
+    const moduleRef = await compileConfigModule();
+    const config = moduleRef.get(ConfigService);
+
+    // 'namespace.property' is how the rest of the app will read them
+    expect(config.get<string>('jwt.secret')).toBe(env.JWT_SECRET);
+    expect(config.get<number>('app.port')).toBe(4000);
+  });
+
+  it('refuses to boot with a weak JWT_SECRET', async () => {
+    process.env.JWT_SECRET = 'a'.repeat(63);
+
+    // The schema runs inside forRoot, so compile() must reject
+    await expect(compileConfigModule()).rejects.toThrow(/JWT_SECRET/);
   });
 });
