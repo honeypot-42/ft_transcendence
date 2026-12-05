@@ -1,5 +1,7 @@
-# False positive: placeholder badge URL from the NestJS README template
+# False positive: placeholder badge URL from the NestJS README template,
+# first added in 41ad142 and shown again by the merge commit e11eeb8
 41ad1423c6a8acec926f6579219b0da958ba38ac:backend/README.md:generic-api-key:5
+e11eeb8368fe2649b8fb22d8e764d4331ad20e3b:backend/README.md:generic-api-key:5
 
 # False positive: the Elasticsearch healthcheck references $ELASTIC_PASSWORD,
 # the value is read inside the container, no literal secret

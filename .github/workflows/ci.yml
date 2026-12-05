@@ -28,6 +28,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend == 'true' && steps.projects.outputs.backend == 'true' }}
       frontend: ${{ steps.filter.outputs.frontend == 'true' && steps.projects.outputs.frontend == 'true' }}
       docker: ${{ steps.filter.outputs.docker }}
+      simulator: ${{ steps.filter.outputs.simulator }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +61,9 @@ jobs:
               - '**/Dockerfile*'
               - 'nginx/**'
               - '.env.example'
+              - '.github/workflows/ci.yml'
+            simulator:
+              - 'simulator/**'
               - '.github/workflows/ci.yml'
 
   backend:
@@ -175,6 +179,34 @@ jobs:
           done
           exit "$status"
 
+  simulator:
+    name: Simulator
+    needs: changes
+    if: needs.changes.outputs.simulator == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: simulator
+    env:
+      # No __pycache__ folders: nothing is reused between runs.
+      PYTHONDONTWRITEBYTECODE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same minor version as the simulator image (python:3.12-alpine).
+      # Only the standard library is used, so there is nothing to install.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # The tests import simulate_attacks.py, so a syntax error in the script
+      # also fails this step. Running no tests at all exits with code 5.
+      - name: Unit tests
+        run: python -m unittest -v
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-24.04
@@ -219,7 +251,7 @@ jobs:
   ci-result:
     name: CI result
     if: always()
-    needs: [changes, backend, frontend, docker, secrets]
+    needs: [changes, backend, frontend, docker, simulator, secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
