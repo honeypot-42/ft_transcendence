@@ -230,11 +230,12 @@ A PR cannot be merged until the required checks are green.
 | **Backend** | `backend/**` | `npm ci`, `npm audit` of production dependencies (fails on high or critical), type check, ESLint (0 warnings), unit tests, e2e tests, build |
 | **Frontend** | `frontend/**` | `npm ci`, ESLint (0 warnings), build |
 | **Docker** | `docker-compose*.yml`, `**/Dockerfile*`, `nginx/**`, `.env.example` | `docker compose config -q` and hadolint on every Dockerfile |
+| **Simulator** | `simulator/**` | Unit tests of the attack simulator with Python 3.12 (`python -m unittest -v`). The tests import `simulate_attacks.py`, so a syntax error in the script also fails |
 | **Secret scan** | always | gitleaks on every commit of the PR |
 | **CI result** | always | Fails if any job above failed. A job skipped because its folder did not change counts as passed |
-| **CodeQL** | always | Static security analysis of JavaScript/TypeScript |
+| **CodeQL** | always | Static security analysis of JavaScript/TypeScript and Python, one check per language |
 
-Required checks in branch protection: **CI result** and **Analyze (javascript-typescript)**.
+Required checks in branch protection: **CI result**, **Analyze (javascript-typescript)** and **Analyze (python)**.
 
 ### Reproduce it locally
 
@@ -254,6 +255,10 @@ cd frontend
 npm ci
 npx eslint . --max-warnings 0
 npm run build
+
+# Simulator (Python 3.12, standard library only: nothing to install)
+cd simulator
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v
 
 # Docker (from the repository root)
 docker compose -f docker-compose.dev.yml --env-file .env.example config -q
