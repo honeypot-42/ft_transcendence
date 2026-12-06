@@ -9,7 +9,6 @@
 set -eu
 
 ES="http://elasticsearch:9200"
-AUTH="elastic:${ELASTIC_PASSWORD}"
 DIR=/setup
 
 fail() {
@@ -25,14 +24,16 @@ check_secret() { # name value
     '' | *[!A-Za-z0-9_-]*) fail "$1 is empty or has characters other than A-Z a-z 0-9 _ -" ;;
   esac
 }
-check_secret ELASTIC_PASSWORD "$ELASTIC_PASSWORD"
-check_secret LOGSTASH_ES_USER "$LOGSTASH_ES_USER"
-check_secret LOGSTASH_ES_PASSWORD "$LOGSTASH_ES_PASSWORD"
-check_secret BACKEND_ES_USER "$BACKEND_ES_USER"
-check_secret BACKEND_ES_PASSWORD "$BACKEND_ES_PASSWORD"
+check_secret ELASTIC_PASSWORD "${ELASTIC_PASSWORD:-}"
+check_secret LOGSTASH_ES_USER "${LOGSTASH_ES_USER:-}"
+check_secret LOGSTASH_ES_PASSWORD "${LOGSTASH_ES_PASSWORD:-}"
+check_secret BACKEND_ES_USER "${BACKEND_ES_USER:-}"
+check_secret BACKEND_ES_PASSWORD "${BACKEND_ES_PASSWORD:-}"
 if [ -n "${KIBANA_SYSTEM_PASSWORD:-}" ]; then
   check_secret KIBANA_SYSTEM_PASSWORD "$KIBANA_SYSTEM_PASSWORD"
 fi
+
+AUTH="elastic:${ELASTIC_PASSWORD}"
 
 req() { # method path json-file
   curl -fsS -u "$AUTH" -X "$1" "$ES$2" \
