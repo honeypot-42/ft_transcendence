@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   appConfig,
   databaseConfig,
@@ -22,6 +23,15 @@ import { configSchema } from './config/config.schema';
       envFilePath: '../.env',
       load: [appConfig, databaseConfig, jwtConfig, elasticsearchConfig],
       validationSchema: configSchema,
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        type: 'postgres',
+        url: config.getOrThrow<string>('database.url'),
+        autoLoadEntities: true,
+        synchronize: false,
+      }),
     }),
     AuthModule,
     UsersModule,

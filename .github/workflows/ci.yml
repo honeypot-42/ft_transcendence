@@ -72,6 +72,24 @@ jobs:
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The e2e tests start the whole AppModule, which now connects to
+    # PostgreSQL. This throwaway database only lives while the job runs.
+    # Trust auth: no password, so test/setup-env.ts can keep generating
+    # a random one. User and database name match that file.
+    services:
+      postgres:
+        image: postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d # 16-alpine
+        env:
+          POSTGRES_USER: sentinel_test
+          POSTGRES_DB: sentinel_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinel_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
