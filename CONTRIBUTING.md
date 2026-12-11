@@ -139,7 +139,7 @@ docs, readme, contributing
 ## 3. Branches
 
 ```
-main      ← stable, receives merges from develop only
+main      ← stable, receives merges from develop only (see Release)
 develop   ← integration branch
 feature/P{n}-{short-description}   e.g. feature/P2-nestjs-setup
 fix/…  docs/…  chore/…
@@ -157,7 +157,7 @@ git checkout -b feature/P2-my-task
 
 ## 4. Pull requests
 
-- Target `develop` (never `main`)
+- Target `develop` (never `main`, except the release PR: see [Release](#10-release))
 - Title in English following the commit convention; description in Spanish with `Closes #<issue>`
 - **1 approval from another member** to merge into `develop`, 2 for `main`
 - **Never approve or merge your own PR**
@@ -286,3 +286,82 @@ it is still in the history. Rotate the secret and ask for help to rewrite the br
 3. Commit following the convention
 4. Open a PR → move the issue to **In Review**
 5. Another member approves → merge → the issue moves to **Done**
+
+---
+
+## 10. Release
+
+`main` only receives code through a **release**: a pull request from `develop` to `main`
+at the end of every sprint (milestone). A release is a snapshot of `develop` on that day:
+everything merged into `develop` goes in, even work from later sprints. Unfinished work
+stays in its branch and goes into the next release.
+
+Each sprint has its own issue, "Release SN", assigned to the person who does the release
+(by default the Project Manager). Follow these steps in order.
+
+### 1. Before opening the PR
+
+- Every issue of the milestone is closed, or moved to the next milestone with a comment
+  explaining why. `Closes #N` only closes issues when merging into the default branch
+  (`main`), so issues merged into `develop` are closed by hand.
+- CI is green on the last commit of `develop`.
+- Tell the team that `develop` is frozen until the release is merged. Any new commit on
+  `develop` goes into the open release PR and dismisses its approvals.
+
+### 2. Release PR: `develop` → `main`
+
+- Base `main`, compare `develop`.
+- Title: `chore(release): merge sprint SN into main` (for example `S2`).
+- Description (in Spanish): `Refs #<release issue>` and the list of PRs included
+  since the previous release. Use `Refs`, not `Closes`: this PR targets the default
+  branch, so `Closes` would close the release issue before steps 4–6 are done.
+- It needs **2 approvals** from members other than the author, and the required checks.
+
+### 3. Merge with "Create a merge commit"
+
+Never use squash or rebase (they are disabled in the repository settings, so only
+merge commits are allowed). Both rewrite the commits with new SHAs: `main` and `develop`
+would stop sharing history and the next release PR would show false conflicts.
+
+### 4. Tag the release
+
+One annotated tag per sprint on the merge commit of `main`: `v0.N.0` for sprint N
+(`v0.2.0` for S2 … `v0.11.0` for S11) and `v1.0.0` for the final delivery.
+
+```bash
+git fetch origin                                  # get the merge commit created by GitHub
+git log origin/main -1 --oneline                  # must be "Merge pull request #N from .../develop"
+git tag -a v0.2.0 origin/main -m "Release S2: Fundaciones"
+git show v0.2.0 --stat                            # check the commit before pushing
+git push origin v0.2.0
+```
+
+- Tag `origin/main`, never your local `main`: GitHub made the merge and your local
+  `main` may be out of date.
+- `-a` creates an annotated tag (author, date and message). Versions always use annotated tags.
+- `git push` does not push tags. Push each one by name; never `git push --tags`,
+  which would also push any test tag you have locally.
+- A pushed tag is never moved. If it is wrong and nobody has used it yet, delete it
+  (`git push origin :refs/tags/v0.2.0` and `git tag -d v0.2.0`) and create it again.
+  If someone already used it, release `v0.2.1` instead.
+
+### 5. Back-merge PR: `main` → `develop`
+
+The merge commit of the release only exists in `main`. The `main` ruleset requires the
+branch to be up to date before merging, so without this PR the next release PR would
+start out of date.
+
+- Base `develop`, compare `main`. Title: `chore(release): merge main back into develop after SN`.
+- It contains only the release merge commit (0 files changed). 1 approval, as any PR to `develop`.
+- Merge it with "Create a merge commit" too. Then `develop` is open again.
+
+### 6. Check
+
+```bash
+git fetch origin
+git diff origin/main origin/develop                   # prints nothing
+git rev-list --count origin/develop..origin/main      # prints 0
+git show v0.2.0 --stat                                # the release merge commit
+```
+
+Finally, close the release issue and send the team the list of what went into `main`.
