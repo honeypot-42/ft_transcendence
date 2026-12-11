@@ -1,73 +1,49 @@
-# React + TypeScript + Vite
+# SENTINEL — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web client for the **SENTINEL** dashboard, built with React 18, TypeScript (strict mode), and Vite.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Framework:** React 18 (`react` / `react-dom` v18.3.x)
+- **Build Tool:** Vite (configured on port `3000` with `strictPort: true`)
+- **Language:** TypeScript (`strict` mode enabled across `tsconfig.app.json` and `tsconfig.node.json`)
+- **Code Quality:** ESLint (zero-warnings policy) and Prettier
 
-## React Compiler
+## Prerequisites
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js 20+
+- npm 10+
 
-## Expanding the ESLint configuration
+## Getting Started
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+1. Navigate to the frontend directory:
+   `cd frontend`
+2. Install dependencies cleanly from the lockfile:
+   `npm ci`
+3. Start the development server:
+   `npm run dev`
+4. Open `http://localhost:3000/` in your browser.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Available Scripts
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+| Script    | Command           | Description                                                         |
+| --------- | ----------------- | ------------------------------------------------------------------- |
+| `dev`     | `npm run dev`     | Starts the Vite development server on port `3000`                   |
+| `build`   | `npm run build`   | Runs TypeScript project build (`tsc -b`) and bundles for production |
+| `preview` | `npm run preview` | Serves the production build locally for verification                |
+| `lint`    | `npm run lint`    | Runs ESLint across the project                                      |
+| `format`  | `npm run format`  | Formats all supported files using Prettier                          |
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
-```
+## Project Structure
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x';
-import reactDom from 'eslint-plugin-react-dom';
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-]);
-```
+- `public/favicon.svg` — Static favicon asset
+- `src/App.tsx` — Root application component
+- `src/index.css` — Base CSS reset
+- `src/main.tsx` — React DOM entry point
+- `index.html` — Main HTML template
+- `tsconfig.json` — Root TypeScript project references
+- `tsconfig.app.json` — Strict TypeScript configuration for `src/`
+- `tsconfig.node.json` — Strict TypeScript configuration for `vite.config.ts`
+- `vite.config.ts` — Vite configuration (React plugin, port 3000)
+- `eslint.config.js` — ESLint configuration
+- `.prettierrc` — Prettier formatting rules
