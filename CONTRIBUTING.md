@@ -43,8 +43,10 @@ docker compose -f docker-compose.dev.yml config -q && echo "compose OK"
 - You never need to see or remember these values: the containers use them.
 - Secrets may only contain `A-Z a-z 0-9 _ -`: `openssl rand -hex 32` always does.
 - `KIBANA_SYSTEM_PASSWORD` stays empty in development (there is no Kibana).
-- `DATABASE_URL` and `ELASTICSEARCH_*` are only read when the backend runs outside Docker.
-  Inside Docker the compose file builds them from the values above.
+- The backend always runs inside Docker and never reads `.env` itself: compose passes the
+  values and builds `DATABASE_URL` and `ELASTICSEARCH_*` from `POSTGRES_*` and
+  `BACKEND_ES_*`. If your `.env` still has those four variables, delete them: nothing
+  reads them.
 - Never print the file (`cat .env`, `docker compose config` without `-q`) in a shared screen,
   a screenshot or an issue.
 
