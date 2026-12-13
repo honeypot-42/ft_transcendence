@@ -31,44 +31,59 @@ This server is the **brain of the dashboard**. Its responsibilities are:
 
 ## How to run locally
 
+The backend **always runs inside Docker**. PostgreSQL and Elasticsearch are only reachable
+inside the Docker network (their ports are never published on the host), so the backend
+cannot reach them from your machine. How the image works: [`DOCKER.md`](DOCKER.md).
+
 ### 1. Prerequisites
 
-- Node.js ≥ 20
-- npm ≥ 10
-- A `.env` file at the **repository root** (copy from `.env.example`, see below)
+- Docker with Compose
+- A `.env` file at the **repository root** (see [Environment variables](#environment-variables))
+- Optional, for your editor, lint and unit tests on the host: Node.js 22 (≥ 22.13) and
+  `cd backend && npm ci`
 
-### 2. Install dependencies
-
-```bash
-cd backend
-npm install
-```
-
-### 3. Start in development mode (with hot-reload)
+### 2. Start in development mode (with hot reload)
 
 ```bash
-npm run start:dev
+# from the repository root
+docker compose -f docker-compose.dev.yml up --build backend
 ```
 
-The server listens on the **internal** port 3001. You should see this in the terminal:
+The source code is mounted into the container: saving a file recompiles and restarts the
+server. Pending migrations run on every start. You should see:
 
 ```
 [Nest] ... LOG [Bootstrap] SENTINEL backend listening on internal port 3001
 ```
 
-> Port 3001 is for local development only. In the Docker stack the backend is never
-> published on the host: every request goes through Nginx over HTTPS
-> (`https://localhost/api/v1/...`).
+> Port 3001 is internal. The backend is never published on the host: every request goes
+> through Nginx over HTTPS (`https://localhost/api/v1/...`).
+
+### 3. Database migrations
+
+Pending migrations run automatically when the backend starts (`migrationsRun` in
+`src/app.module.ts`). To create, run or revert one by hand, use the CLI inside the
+container (no PostgreSQL port is published):
+
+```bash
+docker compose -f docker-compose.dev.yml exec backend npm run migration:generate -- <Name>
+docker compose -f docker-compose.dev.yml exec backend npm run migration:run
+docker compose -f docker-compose.dev.yml exec backend npm run migration:revert
+```
 
 ### 4. Other useful commands
 
 ```bash
-npm run build      # Compile TypeScript → JavaScript (output: dist/)
-npm run start      # Start in production mode (requires build first)
-npm run lint       # Check code style with ESLint (applies automatic fixes)
-npm run test       # Run unit tests with Jest
-npm run test:e2e   # Run integration tests (end-to-end)
+# Inside the container
+docker compose -f docker-compose.dev.yml exec backend npm run build   # TypeScript → dist/
+
+# On the host (after npm ci) or inside the container
+npm run lint       # ESLint (applies automatic fixes)
+npm run test       # Unit tests with Jest
 ```
+
+`npm run test:e2e` needs a PostgreSQL on `localhost:5432` (see `test/setup-env.ts`): it runs
+in CI, where the job starts one.
 
 ---
 
@@ -170,17 +185,17 @@ the template and never committed:
 cp .env.example .env
 ```
 
-With Docker Compose, the backend receives these variables from `docker-compose.dev.yml`
-(which reads them from `.env`):
+The backend never reads `.env` itself (`ignoreEnvFile` in `src/app.module.ts`): it receives
+these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 
 | Variable | Source in `.env` | Purpose |
 |----------|------------------|---------|
 | `NODE_ENV`, `PORT` | set by compose | Runtime mode and internal port (default `3001`) |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | `JWT_SECRET`, `JWT_EXPIRES_IN` | Sign and expire JWT tokens |
-| `DATABASE_URL` | `DATABASE_URL` | PostgreSQL connection string (must match `POSTGRES_*`) |
+| `DATABASE_URL` | built by compose from `POSTGRES_*` | PostgreSQL connection string |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | same names | PostgreSQL credentials |
-| `ELASTICSEARCH_URL` | `ELASTICSEARCH_URL` | Elasticsearch service address |
-| `ELASTICSEARCH_USER`, `ELASTICSEARCH_PASSWORD` | same names | Elasticsearch credentials (password empty in development) |
+| `ELASTICSEARCH_URL` | set by compose | Elasticsearch service address |
+| `ELASTICSEARCH_USER`, `ELASTICSEARCH_PASSWORD` | `BACKEND_ES_USER`, `BACKEND_ES_PASSWORD` | Read-only Elasticsearch user (never `elastic`) |
 
 > ⚠️ **Never commit the real `.env` file.** It is listed in `.gitignore`.
 > Only `.env.example` with placeholder values is committed. The list of variables
