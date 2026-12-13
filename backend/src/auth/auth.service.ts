@@ -1,17 +1,33 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { QueryFailedError } from 'typeorm';
 import { UsersService } from '../users/users.service';
+import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
 // Asked in #22: 2^12 rounds, about 0.25 s per hash
 const BCRYPT_SALT_ROUNDS = 12;
 // PostgreSQL error code when a UNIQUE column gets a repeated value
 const UNIQUE_VIOLATION = '23505';
+// Compared when the email does not exist, so both cases take the same time
+const DUMMY_HASH = bcrypt.hashSync(
+  'dummy-password-for-timing',
+  BCRYPT_SALT_ROUNDS,
+);
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly jwtService: JwtService,
+    private readonly config: ConfigService,
+  ) {}
 
   async register(dto: RegisterDto): Promise<{
     id: string;
@@ -44,5 +60,44 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async login(dto: LoginDto): Promise<{
+    user: { id: string; username: string; email: string };
+    accessToken: string;
+    refreshToken: string;
+  }> {
+    const user = await this.usersService.findByEmailWithPassword(dto.email);
+
+    // bcrypt runs even if the user does not exist: same time, no hint
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
+    if (!user || !passwordMatches) {
+      // Same message for both cases: it never says which one failed
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const accessToken = await this.signToken(user.id, 'access');
+    const refreshToken = await this.signToken(user.id, 'refresh');
+
+    return {
+      user: { id: user.id, username: user.username, email: user.email },
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  // sub = user id. type tells both tokens apart, so a refresh token can
+  // never be used as an access token (checked in #62)
+  private signToken(
+    userId: string,
+    type: 'access' | 'refresh',
+  ): Promise<string> {
+    const expiresIn = this.config.getOrThrow<JwtSignOptions['expiresIn']>(
+      type === 'access' ? 'jwt.accessExpiresIn' : 'jwt.refreshExpiresIn',
+    );
+    return this.jwtService.signAsync({ sub: userId, type }, { expiresIn });
   }
 }
