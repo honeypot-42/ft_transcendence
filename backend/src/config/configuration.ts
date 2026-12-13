@@ -19,7 +19,8 @@ export const databaseConfig = registerAs('database', () => ({
 
 export const jwtConfig = registerAs('jwt', () => ({
   secret: requireEnv('JWT_SECRET'),
-  expiresIn: requireEnv('JWT_EXPIRES_IN'),
+  accessExpiresIn: requireEnv('JWT_ACCESS_EXPIRES_IN'),
+  refreshExpiresIn: requireEnv('JWT_REFRESH_EXPIRES_IN'),
 }));
 
 export const elasticsearchConfig = registerAs('elasticsearch', () => ({
