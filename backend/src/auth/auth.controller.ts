@@ -7,10 +7,20 @@ import {
   Res,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { Response } from 'express';
+import type { CookieOptions, Response } from 'express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+
+// HttpOnly: JavaScript can not read it (XSS). Secure: HTTPS only.
+// SameSite=Strict: not sent from other sites (CSRF).
+// Logout must use the same options, or the browser keeps the cookie.
+const TOKEN_COOKIE_OPTIONS: CookieOptions = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'strict',
+  path: '/',
+};
 
 @Controller('auth')
 export class AuthController {
@@ -41,16 +51,18 @@ export class AuthController {
     return { user };
   }
 
-  // HttpOnly: JavaScript can not read it (XSS). Secure: HTTPS only.
-  // SameSite=Strict: not sent from other sites (CSRF).
-  // The cookie expires at the same moment as the JWT inside it.
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  logout(@Res({ passthrough: true }) res: Response): void {
+    res.clearCookie('access_token', TOKEN_COOKIE_OPTIONS);
+    res.clearCookie('refresh_token', TOKEN_COOKIE_OPTIONS);
+  }
+
+  // The cookie expires at the same moment as the JWT inside it
   private setTokenCookie(res: Response, name: string, token: string): void {
     const { exp } = this.jwtService.decode<{ exp: number }>(token);
     res.cookie(name, token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      path: '/',
+      ...TOKEN_COOKIE_OPTIONS,
       expires: new Date(exp * 1000),
     });
   }
