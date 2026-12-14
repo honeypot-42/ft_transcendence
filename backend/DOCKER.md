@@ -105,7 +105,7 @@ docker compose -f docker-compose.dev.yml --env-file .env.example config -q
 
 | Decision | Why |
 |----------|-----|
-| `node:22-alpine` | Small base image. Node 22 meets what the code needs: `typeorm` 1.x asks for `^22.13` and the `typeorm` npm script uses `--env-file-if-exists` (22.9+) |
+| `node:22-alpine` | Small base image. Node 22 meets what the code needs: `typeorm` 1.x asks for `^22.13` |
 | `base` stage | The Node version is written once for `dev` and `build` |
 | `prod` starts again `FROM node:22-alpine` | Makes it explicit that `prod` inherits nothing from the build stages |
 | `package*.json` copied **before** `npm ci`, source code after | Layer cache: `npm ci` only runs again when the dependencies change, not on every code change |
@@ -146,7 +146,7 @@ dependency and is not affected: it ships a musl prebuild (`bcrypt.musl.node`) th
 on Alpine.
 
 Consequence: `npm run migration:run` cannot work in `prod` (no `ts-node`, no `src/`).
-See [Pending](#6-pending-issue-23).
+See [Migrations run on startup](#migrations-run-on-startup).
 
 ---
 

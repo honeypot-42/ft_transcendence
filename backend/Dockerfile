@@ -3,7 +3,7 @@ WORKDIR /app
 
 FROM base AS dev
 COPY package.json package-lock.json ./
-# owner of /app so 'nest start --watch' canwrite dist/ as non-root user
+# owner of /app so 'nest start --watch' can write dist/ as non-root user
 RUN npm ci && chown node:node /app
 
 USER node
