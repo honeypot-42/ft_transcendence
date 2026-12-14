@@ -21,7 +21,8 @@ function validEnv(): Record<string, string> {
     POSTGRES_PASSWORD: dbPassword,
     POSTGRES_DB: 'sentinel_test',
     JWT_SECRET: randomBytes(32).toString('hex'),
-    JWT_EXPIRES_IN: '15m',
+    JWT_ACCESS_EXPIRES_IN: '15m',
+    JWT_REFRESH_EXPIRES_IN: '7d',
     ELASTICSEARCH_URL: 'http://localhost:9200',
     ELASTICSEARCH_USER: 'sentinel_test',
     ELASTICSEARCH_PASSWORD: '',
@@ -141,13 +142,12 @@ describe('configSchema', () => {
       );
     });
 
-    it.each(['15', '15 m', '15w', 'forever'])(
-      'rejects JWT_EXPIRES_IN=%s',
-      (expiresIn) => {
-        expectInvalid(
-          { ...validEnv(), JWT_EXPIRES_IN: expiresIn },
-          'JWT_EXPIRES_IN',
-        );
+    describe.each(['JWT_ACCESS_EXPIRES_IN', 'JWT_REFRESH_EXPIRES_IN'])(
+      '%s',
+      (key) => {
+        it.each(['15', '15 m', '15w', 'forever'])('rejects %s', (value) => {
+          expectInvalid({ ...validEnv(), [key]: value }, key);
+        });
       },
     );
 
@@ -166,7 +166,8 @@ describe('configSchema', () => {
       'POSTGRES_PASSWORD',
       'POSTGRES_DB',
       'JWT_SECRET',
-      'JWT_EXPIRES_IN',
+      'JWT_ACCESS_EXPIRES_IN',
+      'JWT_REFRESH_EXPIRES_IN',
       'ELASTICSEARCH_URL',
       'ELASTICSEARCH_USER',
     ])('rejects the env when %s is missing', (key) => {
@@ -221,7 +222,11 @@ describe('ConfigModule.forRoot', () => {
 
     const jwt = moduleRef.get<ConfigType<typeof jwtConfig>>(jwtConfig.KEY);
 
-    expect(jwt).toEqual({ secret: env.JWT_SECRET, expiresIn: '15m' });
+    expect(jwt).toEqual({
+      secret: env.JWT_SECRET,
+      accessExpiresIn: '15m',
+      refreshExpiresIn: '7d',
+    });
   });
 
   it('exposes the namespaces through ConfigService', async () => {
