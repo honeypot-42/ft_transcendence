@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { join } from 'node:path';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
@@ -20,7 +21,8 @@ import { configSchema } from './config/config.schema';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../.env',
+      // Always inside Docker: every value comes from compose, no .env is read
+      ignoreEnvFile: true,
       load: [appConfig, databaseConfig, jwtConfig, elasticsearchConfig],
       validationSchema: configSchema,
     }),
@@ -30,6 +32,8 @@ import { configSchema } from './config/config.schema';
         type: 'postgres',
         url: config.getOrThrow<string>('database.url'),
         autoLoadEntities: true,
+        migrations: [join(__dirname, 'database', 'migrations', '*.js')],
+        migrationsRun: true,
         synchronize: false,
       }),
     }),
