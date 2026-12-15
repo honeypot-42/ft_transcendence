@@ -61,6 +61,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      frontend:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -70,6 +72,22 @@ services:
   # Frontend — production build served as static files. Owner: P1
   # Added when frontend/Dockerfile exists (issue #44).
   # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+      dockerfile: Dockerfile
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    expose:
+      - "3000"
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # ---------------------------------------------------------------------------
   # Backend — NestJS, `prod` image (compiled code, no devDependencies). Owner: P2
