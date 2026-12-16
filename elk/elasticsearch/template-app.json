@@ -14,7 +14,9 @@
         "method":     { "type": "keyword" },
         "uri":        { "type": "keyword" },
         "status":     { "type": "integer" },
-        "duration":   { "type": "float" }
+        "bytes":      { "type": "long" },
+        "duration":   { "type": "float" },
+        "user_agent": { "type": "keyword", "ignore_above": 512 }
       }
     }
   }
