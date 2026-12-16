@@ -26,6 +26,44 @@ Elasticsearch 8.13 stores honeypot attack events (`logs-honeypot-*`) and applica
 | `template-honeypot.json` | Data stream template for `logs-honeypot-*` (`priority: 200`, ECS fields) |
 | `template-app.json` | Data stream template for `logs-app-*` (`priority: 200`, Nginx and backend logs) |
 
+## Data Stream Templates (`logs-honeypot` & `logs-app`)
+
+Both templates enable `"data_stream": {}`, compose `"sentinel-settings"` (`1` primary shard,
+`0` replicas, `sentinel-logs` ILM policy), and set `"priority": 200` so they take precedence
+over Elasticsearch 8's built-in `logs` template (`logs-*-*`, priority `100`).
+
+### `logs-honeypot-*` ↔ `shared/types/attack.types.ts`
+
+Mapping contract between ECS fields in `template-honeypot.json` and `AttackEvent` /
+`HoneypotStatus` consumed by the backend and frontend:
+
+| Elasticsearch ECS field | Mapping type | `AttackEvent` field | Notes |
+|-------------------------|--------------|---------------------|-------|
+| `@timestamp` | `date` | `timestamp` | ISO 8601 UTC; also used by `HoneypotStatus.last_attack_at` |
+| `event.id` | `keyword` | `id` | Deterministic SHA-256; cursor tiebreaker (`search_after`) |
+| `event.action` | `keyword` | — | Raw Cowrie `eventid` (`cowrie.login.failed`, etc.) |
+| `source.ip` | `ip` | `source_ip` | Supports CIDR filtering |
+| `source.geo.country_iso_code` | `keyword` | `source_country` | ISO 3166-1 alpha-2 |
+| `source.geo.city_name` | `keyword` | `source_city` | City name from Logstash GeoIP |
+| `source.geo.location` | `geo_point` | `source_lat`, `source_lng` | ES GeoIP uses `{ lat, lon }`; backend maps `lon` → `source_lng` |
+| `network.protocol` | `keyword` | `protocol` | `ssh`, `telnet`, etc. |
+| `honeypot.type` | `keyword` | `honeypot_type` | `cowrie`, `dionaea`, `heralding` (`HoneypotStatus.name`) |
+| `honeypot.session` | `keyword` | — | Correlates events of a single attacker session |
+| `attack_type` | `keyword` | `attack_type` | `brute_force`, `malware_drop`, `port_scan`, `command_injection`, `other` |
+| `severity` | `keyword` | `severity` | `critical`, `high`, `medium`, `low` |
+| `threat.tactic.{id,name}` | `keyword` | `mitre_tactic` | Backend formats `"${id} - ${name}"` |
+| `threat.technique.{id,name}` | `keyword` | `mitre_technique` | Backend formats `"${id} - ${name}"` |
+| `credentials.{username,password}` | `keyword` | `credentials_used` | Captured SSH/Telnet login pairs |
+| `command` | `text` | `session_commands` | Full-text searchable attacker input |
+| `file_hash` | `keyword` | `malware_hash` | SHA-256 of downloaded payload (binaries never served) |
+
+### `logs-app-*`
+
+Stores Nginx JSON access logs (`nginx/nginx.conf`) and structured NestJS logs:
+`@timestamp` (`date`), `service` (`keyword`), `level` (`keyword`), `message` (`text`),
+`client_ip` (`ip`), `method` (`keyword`), `uri` (`keyword`), `status` (`integer`),
+`bytes` (`long`), `duration` (`float`), and `user_agent` (`keyword`).
+
 ## Retention Policy (`sentinel-logs`)
 
 | Phase | Trigger | Actions |
@@ -69,7 +107,29 @@ docker compose -f docker-compose.dev.yml exec elasticsearch \
   sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" "http://localhost:9200/_component_template/sentinel-settings?pretty"'
 ```
 
-4. **Idempotency check:** re-running `elk-setup` must succeed with exit code `0`:
+4. **Index templates and ECS `geo_point` mapping verified:**
+
+```bash
+docker compose -f docker-compose.dev.yml exec elasticsearch \
+  sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" "http://localhost:9200/_index_template/logs-honeypot?pretty"'
+
+docker compose -f docker-compose.dev.yml exec elasticsearch \
+  sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" "http://localhost:9200/_index_template/logs-app?pretty"'
+```
+
+Test indexing an ECS document into `logs-honeypot-default` and verify `source.geo.location`
+is mapped as `geo_point` (requires a document that is valid JSON with `@timestamp`):
+
+```bash
+docker compose -f docker-compose.dev.yml exec elasticsearch \
+  sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" -X POST \
+    "http://localhost:9200/logs-honeypot-default/_doc" \
+    -H "Content-Type: application/json" \
+    -d '\''{"@timestamp":"2026-12-15T12:00:00Z","event":{"id":"test-1","action":"cowrie.session.connect"},"source":{"ip":"8.8.8.8","geo":{"country_iso_code":"US","city_name":"Mountain View","location":{"lat":37.386,"lon":-122.0838}}},"network":{"protocol":"ssh"},"honeypot":{"type":"cowrie","session":"s1"},"severity":"low"}'\'' \
+  && curl -fsS -u "$AUTH" "http://localhost:9200/logs-honeypot-default/_mapping?pretty"'
+```
+
+5. **Idempotency check:** re-running `elk-setup` must succeed with exit code `0`:
 
 ```bash
 docker compose -f docker-compose.dev.yml up elk-setup
