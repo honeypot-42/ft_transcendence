@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { join } from 'node:path';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
@@ -14,13 +15,15 @@ import { UsersModule } from './users/users.module';
 import { AttacksModule } from './attacks/attacks.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
+import { HealthModule } from './health/health.module';
 import { configSchema } from './config/config.schema';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../.env',
+      // Always inside Docker: every value comes from compose, no .env is read
+      ignoreEnvFile: true,
       load: [appConfig, databaseConfig, jwtConfig, elasticsearchConfig],
       validationSchema: configSchema,
     }),
@@ -30,6 +33,8 @@ import { configSchema } from './config/config.schema';
         type: 'postgres',
         url: config.getOrThrow<string>('database.url'),
         autoLoadEntities: true,
+        migrations: [join(__dirname, 'database', 'migrations', '*.js')],
+        migrationsRun: true,
         synchronize: false,
       }),
     }),
@@ -38,6 +43,7 @@ import { configSchema } from './config/config.schema';
     AttacksModule,
     WebsocketModule,
     ElasticsearchModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
