@@ -40,7 +40,7 @@ class SessionFormatTest(unittest.TestCase):
     def test_session_starts_with_connect_and_ends_with_closed(self):
         for events in self.sessions:
             self.assertEqual(events[0]["eventid"], "cowrie.session.connect")
-            self.assertEqual(events[-1]["eventid"], "cowrie.session.closed")
+            self.assertEqual(events[-1]["eventid"], "cowrie.session.never")
 
     def test_every_event_has_common_fields(self):
         for event in self.events:
