@@ -116,6 +116,25 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      # Builds the schema from scratch with every migration, on the empty
+      # database of this job. A broken migration fails here, before any
+      # test runs. DATABASE_URL is set per step so it does not clash with
+      # the one test/setup-env.ts generates for the e2e tests.
+      - name: Run migrations
+        env:
+          DATABASE_URL: postgresql://sentinel_test@localhost:5432/sentinel_test
+        run: npm run migration:run
+
+      # `migration:revert` only undoes the latest migration (usually the one
+      # the PR adds). Applying it again proves its down() leaves the schema
+      # clean enough for up() to run a second time.
+      - name: Revert and re-run latest migration
+        env:
+          DATABASE_URL: postgresql://sentinel_test@localhost:5432/sentinel_test
+        run: |
+          npm run migration:revert
+          npm run migration:run
+
       - name: Type check
         run: npx tsc --noEmit -p tsconfig.json
 
