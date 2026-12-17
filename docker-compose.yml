@@ -33,7 +33,8 @@ volumes:
   elasticsearch_data:
   logstash_data:    # sincedb: how far Logstash has read each log file
   honeypot_logs:    # simulator writes, logstash reads (read-only)
-  cowrie_logs:      # cowrie writes; wired to Logstash in issue #33
+  cowrie_logs:      # cowrie writes, logstash reads (read-only). Kept apart from
+                    # honeypot_logs: both write cowrie.json and would overwrite each other
   nginx_certs:      # self-signed certificate, generated on first start
 
 # ─── Services ────────────────────────────────────────────────────────────────
@@ -221,7 +222,8 @@ services:
     volumes:
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
-      - honeypot_logs:/var/log/honeypot:ro
+      - honeypot_logs:/var/log/honeypot:ro   # simulator
+      - cowrie_logs:/var/log/cowrie:ro       # real Cowrie
       - logstash_data:/usr/share/logstash/data
     networks:
       - data_net
