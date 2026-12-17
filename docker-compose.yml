@@ -211,13 +211,12 @@ services:
   # Logstash — honeypot pipeline: Cowrie JSON → ECS + GeoIP → Elasticsearch. Owner: P3
   # ---------------------------------------------------------------------------
   logstash:
-    image: docker.elastic.co/logstash/logstash:8.13.4
+    image: docker.elastic.co/logstash/logstash:8.19.26
     restart: unless-stopped
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
       - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
-      - XPACK_MONITORING_ENABLED=false
     volumes:
       # Read-only settings: API on loopback only. Logstash settings go in this
       # file, never as environment variables (see the file header).

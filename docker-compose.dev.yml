@@ -247,8 +247,10 @@ services:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
       - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
-      - XPACK_MONITORING_ENABLED=false
     volumes:
+      # Read-only settings: API on loopback only. Logstash settings go in this
+      # file, never as environment variables (see the file header).
+      - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
       - honeypot_logs:/var/log/honeypot:ro
