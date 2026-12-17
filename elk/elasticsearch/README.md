@@ -49,7 +49,7 @@ Mapping contract between ECS fields in `template-honeypot.json` and `AttackEvent
 | `network.protocol` | `keyword` | `protocol` | `ssh`, `telnet`, etc. |
 | `honeypot.type` | `keyword` | `honeypot_type` | `cowrie`, `dionaea`, `heralding` (`HoneypotStatus.name`) |
 | `honeypot.session` | `keyword` | — | Correlates events of a single attacker session |
-| `attack_type` | `keyword` | `attack_type` | `brute_force`, `malware_drop`, `port_scan`, `command_injection`, `other` |
+| `attack_type` | `keyword` | `attack_type` | `brute_force`, `malware_drop`, `port_scan`, `exploit`, `command_injection`, `other` |
 | `severity` | `keyword` | `severity` | `critical`, `high`, `medium`, `low` |
 | `threat.tactic.{id,name}` | `keyword` | `mitre_tactic` | Backend formats `"${id} - ${name}"` |
 | `threat.technique.{id,name}` | `keyword` | `mitre_technique` | Backend formats `"${id} - ${name}"` |
@@ -117,16 +117,18 @@ docker compose -f docker-compose.dev.yml exec elasticsearch \
   sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" "http://localhost:9200/_index_template/logs-app?pretty"'
 ```
 
-Test indexing an ECS document into `logs-honeypot-default` and verify `source.geo.location`
-is mapped as `geo_point` (requires a document that is valid JSON with `@timestamp`):
+Test indexing an ECS document into a temporary data stream (`logs-honeypot-test`, also
+matched by the `logs-honeypot` template), verify `source.geo.location` is mapped as
+`geo_point`, and clean up the test stream afterwards:
 
 ```bash
 docker compose -f docker-compose.dev.yml exec elasticsearch \
   sh -c 'AUTH="elastic:$ELASTIC_PASSWORD"; curl -fsS -u "$AUTH" -X POST \
-    "http://localhost:9200/logs-honeypot-default/_doc" \
+    "http://localhost:9200/logs-honeypot-test/_doc" \
     -H "Content-Type: application/json" \
     -d '\''{"@timestamp":"2026-12-15T12:00:00Z","event":{"id":"test-1","action":"cowrie.session.connect"},"source":{"ip":"8.8.8.8","geo":{"country_iso_code":"US","city_name":"Mountain View","location":{"lat":37.386,"lon":-122.0838}}},"network":{"protocol":"ssh"},"honeypot":{"type":"cowrie","session":"s1"},"severity":"low"}'\'' \
-  && curl -fsS -u "$AUTH" "http://localhost:9200/logs-honeypot-default/_mapping?pretty"'
+  && curl -fsS -u "$AUTH" "http://localhost:9200/logs-honeypot-test/_mapping?pretty" \
+  && curl -fsS -u "$AUTH" -X DELETE "http://localhost:9200/_data_stream/logs-honeypot-test"'
 ```
 
 5. **Idempotency check:** re-running `elk-setup` must succeed with exit code `0`:
