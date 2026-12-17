@@ -11,7 +11,7 @@ import { MaxByteLength } from './max-byte-length.decorator';
 
 export class RegisterDto {
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString()
   @Length(3, 50)
