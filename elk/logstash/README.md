@@ -1,0 +1,62 @@
+# Logstash Pipeline & Mappings
+
+Modular Logstash configuration for ingesting honeypot logs, normalising events to ECS, enriching IP addresses with GeoIP and MITRE ATT&CK metadata, and writing into Elasticsearch data streams.
+
+## Pipeline Layout
+
+Logstash loads every `.conf` file in `pipeline/` in lexicographical order and runs them as one ordered pipeline:
+
+| File | Stage | Responsibility |
+| --- | --- | --- |
+| `pipeline/10-input-honeypot.conf` | Input | Tails `/var/log/honeypot/cowrie.json*` (`codec => json`, `tags => ["honeypot"]`) with inode-backed `sincedb`. |
+| `pipeline/20-filter-cowrie.conf` | Filter | Parses `@timestamp`, renames Cowrie fields to ECS, builds deterministic SHA-256 `event.id`, runs `geoip` (`ecs_compatibility => v8`), and removes unused fields and `[event][original]`. |
+| `pipeline/30-filter-mitre.conf` | Filter | Maps `event.action` to `threat.technique.id` and `severity` using `mappings/mitre.yml` and `mappings/severity.yml`. |
+| `pipeline/90-output.conf` | Output | Sends `honeypot`-tagged events to the `logs-honeypot-default` data stream (`logs-honeypot` template). |
+
+> **Ordering matters:** `20-filter-cowrie.conf` renames `eventid` to `[event][action]` before `30-filter-mitre.conf` looks it up, and `fingerprint` hashes `timestamp` before `mutate { remove_field }` drops it.
+
+## Key Design Decisions
+
+- **Log rotation & `sincedb`:** `10-input-honeypot.conf` watches `/var/log/honeypot/cowrie.json*` and stores read offsets in `/usr/share/logstash/data/sincedb-cowrie` (persisted in the `logstash_data` Docker volume). Because rename-based log rotation preserves file inodes, Logstash picks up `cowrie.json.1` without re-ingesting lines across rotations or container restarts.
+- **Offline GeoIP without a MaxMind key:** Elastic ships a pre-bundled GeoLite2 database inside `docker.elastic.co/logstash/logstash:8.13.4`. The `geoip` filter runs completely offline (`ecs_compatibility => v8`) and populates `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`) without external API calls or licence keys.
+- **GDPR / data minimisation:** The `json` codec attaches raw lines under `[event][original]`, which would duplicate attacker-supplied credentials (`credentials.username`, `credentials.password`). `20-filter-cowrie.conf` deletes `[event][original]` along with unused metadata (`version`, `url`, `outfile`, `duration`, `src_port`, `dst_port`, etc.).
+
+## Verification
+
+### 1. Static Config Check
+
+Run Logstash's built-in config syntax test without starting Elasticsearch:
+
+```bash
+docker run --rm -e LOGSTASH_ES_USER=x -e LOGSTASH_ES_PASSWORD=x \
+  -v "$PWD/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro" \
+  -v "$PWD/elk/logstash/mappings:/usr/share/logstash/mappings:ro" \
+  docker.elastic.co/logstash/logstash:8.13.4 \
+  logstash --config.test_and_exit -f /usr/share/logstash/pipeline
+```
+
+### 2. Live Ingestion & `sincedb` Check (Dev Stack)
+
+Start Elasticsearch, bootstrap setup, Logstash, and the Cowrie simulator:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d elasticsearch elk-setup logstash simulator
+```
+
+Verify that events land in `logs-honeypot-default` with `@timestamp`, SHA-256 `event.id`, `source.geo.location`, `threat.technique.id`, `severity`, and none of the dropped fields (`version`, `duration`, `event.original`):
+
+```bash
+docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
+  'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_search?size=1&sort=@timestamp:desc&pretty"'
+```
+
+To verify `sincedb` prevents duplicate ingestion on restart, pause the simulator, record `_count`, restart `logstash`, and confirm `_count` does not double:
+
+```bash
+docker compose -f docker-compose.dev.yml stop simulator
+docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
+  'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_count?pretty"'
+docker compose -f docker-compose.dev.yml restart logstash
+docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
+  'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_count?pretty"'
+```
