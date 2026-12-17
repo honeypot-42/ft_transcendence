@@ -280,7 +280,9 @@ services:
 
   # ---------------------------------------------------------------------------
   # Cowrie — SSH/Telnet honeypot. Owner: P2
-  # Minimal and isolated here; full hardening and Logstash wiring in issue #33.
+  # Containment (see honeypots/cowrie/README.md): own network, no capabilities,
+  # read-only root filesystem, limits. Its only channel to the rest of the
+  # system is its log file, which Logstash mounts read-only.
   # Image pinned to a version: `latest` could change between evaluations.
   # ---------------------------------------------------------------------------
   cowrie:
@@ -289,9 +291,9 @@ services:
     ports:
       - "2222:2222"   # SSH
       - "2323:2223"   # Telnet (2223 inside the container)
-    environment:
-      - COWRIE_TELNET_ENABLED=yes
     volumes:
+      # Overrides of the image defaults: fake hostname, SSH forwarding off, Telnet on
+      - ./honeypots/cowrie/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - cowrie_logs:/cowrie/cowrie-git/var/log/cowrie
     networks:
       - honeypot_net
