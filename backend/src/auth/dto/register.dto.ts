@@ -7,6 +7,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { MaxByteLength } from './max-byte-length.decorator';
 
 export class RegisterDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -30,6 +31,6 @@ export class RegisterDto {
   // bcrypt only uses the first 72 bytes, so longer passwords are rejected
   @IsString()
   @MinLength(10)
-  @MaxLength(72)
+  @MaxByteLength(72)
   password!: string;
 }
