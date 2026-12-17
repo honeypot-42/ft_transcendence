@@ -231,7 +231,7 @@ A PR cannot be merged until the required checks are green.
 |-----|--------------------------|--------------|
 | **Backend** | `backend/**` | `npm ci`, `npm audit` of production dependencies (fails on high or critical), type check, ESLint (0 warnings), unit tests, e2e tests, build |
 | **Frontend** | `frontend/**` | `npm ci`, ESLint (0 warnings), build |
-| **Docker** | `docker-compose*.yml`, `**/Dockerfile*`, `nginx/**`, `.env.example` | `docker compose config -q` and hadolint on every Dockerfile |
+| **Docker** | `docker-compose*.yml`, `**/Dockerfile*`, `nginx/**`, `.env.example` | `docker compose config -q`, fails if a service publishes a host port other than 80, 443, 2222 or 2323 or mounts `docker.sock`, and hadolint on every Dockerfile |
 | **Simulator** | `simulator/**` | Unit tests of the attack simulator with Python 3.12 (`python -m unittest -v`). The tests import `simulate_attacks.py`, so a syntax error in the script also fails |
 | **Secret scan** | always | gitleaks on every commit of the PR |
 | **CI result** | always | Fails if any job above failed. A job skipped because its folder did not change counts as passed |
