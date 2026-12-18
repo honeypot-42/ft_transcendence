@@ -1,13 +1,13 @@
 # Elasticsearch 8 & ELK Setup
 
-Elasticsearch 8.13 stores honeypot attack events (`logs-honeypot-*`) and application logs
+Elasticsearch 8.19 stores honeypot attack events (`logs-honeypot-*`) and application logs
 (`logs-app-*`). Security (`xpack.security.enabled=true`) is enabled in every environment.
 
 ## Services
 
 | Service | Image | Network | Ports on host | Role |
 |---------|-------|---------|---------------|------|
-| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.13.4` | `data_net` | None | Single-node store (`-Xms512m -Xmx1g`) |
+| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.19.26` | `data_net` | None | Single-node store (`-Xms512m -Xmx1g`) |
 | `elk-setup` | `curlimages/curl:8.10.1` | `data_net` | None | One-shot init container (`restart: "no"`) |
 
 - **No host ports published:** Elasticsearch is reachable only inside `data_net` (from
@@ -15,6 +15,12 @@ Elasticsearch 8.13 stores honeypot attack events (`logs-honeypot-*`) and applica
 - **Healthcheck (`yellow`):** On a single node, replicas cannot be assigned, so an index
   with replicas stays `yellow` permanently. Waiting for `yellow` verifies all primary
   shards are ready without blocking startup.
+- **Same version everywhere:** Elasticsearch, Logstash and Kibana use the same tag
+  (8.19.26). Logstash 8.13.x hung its API on recent kernels (JRuby `TCP_INFO` bug).
+- **Logstash settings:** `elk/logstash/config/logstash.yml` is mounted read-only and keeps
+  the monitoring API (port 9600, no authentication) on `127.0.0.1`. Add Logstash settings
+  to that file, never as environment variables: the image would try to write them into the
+  read-only file and Logstash would not start.
 
 ## Files
 
@@ -71,6 +77,28 @@ Stores Nginx JSON access logs (`nginx/nginx.conf`) and structured NestJS logs:
 | `hot` | Active write index | Rollover at `1d` or `5gb` primary shard size |
 | `warm` | `7d` after rollover | Set `readonly` and `forcemerge` to `1` segment |
 | `delete` | `90d` after rollover | Delete backing index |
+
+## Roles and Users (least privilege)
+
+Every client of Elasticsearch has its own user, created by `setup.sh` with the password
+from `.env`. The `elastic` superuser is only used by `elk-setup`.
+
+| User | Role | Cluster | Indices (`logs-honeypot-*`, `logs-app-*`) | Used by |
+|------|------|---------|-------------------------------------------|---------|
+| `${LOGSTASH_ES_USER}` | `logstash_writer` | `monitor` | `create_doc`, `auto_configure` | Logstash |
+| `${BACKEND_ES_USER}` | `sentinel_reader` | `monitor` | `read`, `view_index_metadata` | Backend |
+| `kibana_system` | built-in | — | — | Kibana (password from `KIBANA_SYSTEM_PASSWORD`) |
+| `elastic` | `superuser` | all | all | `elk-setup` only |
+
+- **`monitor`:** the Logstash output calls `GET /` on startup to read the cluster version.
+  Without it the pipeline fails with `Could not read Elasticsearch`.
+- **`create_doc`, not `index`:** Logstash can append events but never overwrite or delete
+  them, so a compromised Logstash cannot tamper with past attack logs.
+- **`auto_configure`, not `create_index`:** the first event creates the data stream from its
+  template. `create_index` would also let Logstash create arbitrary data streams by hand.
+- **`ELASTIC_PASSWORD` outside `elk-setup`:** only the `elasticsearch` container has it,
+  because the image uses it to create the superuser on first start, and its healthcheck runs
+  before `elk-setup` has created any other user. No client service has it.
 
 ## Start and Verify
 
@@ -133,6 +161,27 @@ docker compose -f docker-compose.dev.yml exec elasticsearch \
 
 ```bash
 docker compose -f docker-compose.dev.yml up elk-setup
+```
+
+6. **Least privilege:** each command runs inside the service's own container with its own
+   credentials, so no password is typed or printed.
+
+```bash
+# Backend (sentinel_reader): read 200, write 403
+docker compose -f docker-compose.dev.yml exec -T backend node -e '
+const h = { authorization: "Basic " + Buffer.from(process.env.ELASTICSEARCH_USER + ":" + process.env.ELASTICSEARCH_PASSWORD).toString("base64"), "content-type": "application/json" };
+(async () => {
+  for (const [m, p, b] of [["GET", "/logs-honeypot-*/_search?size=0"], ["POST", "/logs-honeypot-default/_doc", "{\"@timestamp\":\"2026-01-01T00:00:00Z\"}"]])
+    console.log(m, p, (await fetch("http://elasticsearch:9200" + p, { method: m, headers: h, body: b })).status);
+})();'
+
+# Logstash (logstash_writer): search 403, create a data stream by hand 403
+docker compose -f docker-compose.dev.yml exec logstash sh -c '
+for r in "GET /logs-honeypot-*/_search?size=0" "PUT /_data_stream/logs-honeypot-test"; do
+  set -- $r
+  printf "%s %s " "$1" "$2"
+  curl -s -o /dev/null -w "%{http_code}\n" -u "$LOGSTASH_ES_USER:$LOGSTASH_ES_PASSWORD" -X "$1" "http://elasticsearch:9200$2"
+done'
 ```
 
 > Never print `.env` or hardcode passwords in commands, commits, or PR descriptions.
