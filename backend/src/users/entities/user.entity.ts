@@ -31,6 +31,15 @@ export class User {
   @Column({ type: 'enum', enum: USER_ROLES, default: 'viewer' })
   role!: UserRole;
 
+  @Column({
+    name: 'refresh_token_hash',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    select: false,
+  })
+  refreshTokenHash!: string | null;
+
   @Column({ name: 'avatar_url', type: 'varchar', length: 255, nullable: true })
   avatarUrl!: string | null;
 
