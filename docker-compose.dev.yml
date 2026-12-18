@@ -182,7 +182,7 @@ services:
   # TLS ends at Nginx and Elasticsearch is never reachable from outside.
   # ---------------------------------------------------------------------------
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     container_name: sentinel-elasticsearch
     restart: unless-stopped
     environment:
@@ -240,15 +240,17 @@ services:
   # honeypots and the rest of the system is a file.
   # ---------------------------------------------------------------------------
   logstash:
-    image: docker.elastic.co/logstash/logstash:8.13.4
+    image: docker.elastic.co/logstash/logstash:8.19.26
     container_name: sentinel-logstash
     restart: unless-stopped
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
       - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
-      - XPACK_MONITORING_ENABLED=false
     volumes:
+      # Read-only settings: API on loopback only. Logstash settings go in this
+      # file, never as environment variables (see the file header).
+      - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
       - honeypot_logs:/var/log/honeypot:ro

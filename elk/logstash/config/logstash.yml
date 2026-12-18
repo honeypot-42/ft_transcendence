@@ -1,0 +1,11 @@
+# Logstash settings. Replaces the image default, which binds the API to 0.0.0.0.
+# Mounted read-only: do not set Logstash settings through environment variables
+# (e.g. PIPELINE_WORKERS), because the image would try to write them into this
+# file at startup and Logstash would fail to start. Add them here instead.
+
+# Monitoring API (port 9600, no authentication): only the healthcheck uses it,
+# from inside the container, so it listens on loopback only.
+api.http.host: "127.0.0.1"
+
+# Legacy internal monitoring is not used.
+xpack.monitoring.enabled: false
