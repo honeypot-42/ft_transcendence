@@ -1,13 +1,13 @@
 # Elasticsearch 8 & ELK Setup
 
-Elasticsearch 8.13 stores honeypot attack events (`logs-honeypot-*`) and application logs
+Elasticsearch 8.19 stores honeypot attack events (`logs-honeypot-*`) and application logs
 (`logs-app-*`). Security (`xpack.security.enabled=true`) is enabled in every environment.
 
 ## Services
 
 | Service | Image | Network | Ports on host | Role |
 |---------|-------|---------|---------------|------|
-| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.13.4` | `data_net` | None | Single-node store (`-Xms512m -Xmx1g`) |
+| `elasticsearch` | `docker.elastic.co/elasticsearch/elasticsearch:8.19.26` | `data_net` | None | Single-node store (`-Xms512m -Xmx1g`) |
 | `elk-setup` | `curlimages/curl:8.10.1` | `data_net` | None | One-shot init container (`restart: "no"`) |
 
 - **No host ports published:** Elasticsearch is reachable only inside `data_net` (from
@@ -15,6 +15,12 @@ Elasticsearch 8.13 stores honeypot attack events (`logs-honeypot-*`) and applica
 - **Healthcheck (`yellow`):** On a single node, replicas cannot be assigned, so an index
   with replicas stays `yellow` permanently. Waiting for `yellow` verifies all primary
   shards are ready without blocking startup.
+- **Same version everywhere:** Elasticsearch, Logstash and Kibana use the same tag
+  (8.19.26). Logstash 8.13.x hung its API on recent kernels (JRuby `TCP_INFO` bug).
+- **Logstash settings:** `elk/logstash/config/logstash.yml` is mounted read-only and keeps
+  the monitoring API (port 9600, no authentication) on `127.0.0.1`. Add Logstash settings
+  to that file, never as environment variables: the image would try to write them into the
+  read-only file and Logstash would not start.
 
 ## Files
 
