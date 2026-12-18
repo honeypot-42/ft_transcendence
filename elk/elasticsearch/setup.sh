@@ -66,11 +66,15 @@ req PUT /_index_template/logs-app              "$DIR/template-app.json"
 # ─── Roles ───────────────────────────────────────────────────────────────────
 # Logstash only appends documents. Templates and ILM are created above by this
 # script, so it needs no cluster privilege to manage them.
+#  - monitor: the output reads the cluster version when it starts
+#  - create_doc: append only; it can neither overwrite nor delete documents
+#  - auto_configure: the first document creates the data stream from its
+#    template. No create_index, so it cannot create data streams by hand.
 json PUT /_security/role/logstash_writer '{
   "cluster": ["monitor"],
   "indices": [{
     "names": ["logs-honeypot-*", "logs-app-*"],
-    "privileges": ["create_doc", "auto_configure", "view_index_metadata"]
+    "privileges": ["create_doc", "auto_configure"]
   }]
 }'
 
