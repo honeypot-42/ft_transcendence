@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomUUID } from 'crypto';
 import { QueryFailedError } from 'typeorm';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
@@ -20,6 +21,10 @@ const DUMMY_HASH = bcrypt.hashSync(
   'dummy-password-for-timing',
   BCRYPT_SALT_ROUNDS,
 );
+
+// SHA-256, not bcrypt: bcrypt ignores everything after 72 bytes
+const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class AuthService {
@@ -79,14 +84,22 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const accessToken = await this.signToken(user.id, 'access');
-    const refreshToken = await this.signToken(user.id, 'refresh');
-
     return {
       user: { id: user.id, username: user.username, email: user.email },
-      accessToken,
-      refreshToken,
+      ...(await this.issueTokens(user.id)),
     };
+  }
+
+  private async issueTokens(
+    userId: string,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    const accessToken = await this.signToken(userId, 'access');
+    const refreshToken = await this.signToken(userId, 'refresh');
+    await this.usersService.setRefreshTokenHash(
+      userId,
+      hashToken(refreshToken),
+    );
+    return { accessToken, refreshToken };
   }
 
   // sub = user id. type tells both tokens apart, so a refresh token can
@@ -98,6 +111,9 @@ export class AuthService {
     const expiresIn = this.config.getOrThrow<JwtSignOptions['expiresIn']>(
       type === 'access' ? 'jwt.accessExpiresIn' : 'jwt.refreshExpiresIn',
     );
-    return this.jwtService.signAsync({ sub: userId, type }, { expiresIn });
+    return this.jwtService.signAsync(
+      { sub: userId, type, jti: randomUUID() },
+      { expiresIn },
+    );
   }
 }
