@@ -28,4 +28,8 @@ export class UsersService {
       select: { id: true, username: true, email: true, passwordHash: true },
     });
   }
+
+  findById(id: string): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { id } });
+  }
 }
