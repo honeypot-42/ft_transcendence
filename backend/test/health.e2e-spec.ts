@@ -1,21 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
+import { configureApp } from './../src/app.setup';
 
 describe('Health (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    // createNestApplication() does not run main.ts, so the global prefix
-    // is set here too: the test hits the real URL, /api/v1/health
-    app.setGlobalPrefix('api/v1');
+    app = moduleFixture.createNestApplication<NestExpressApplication>();
+    // createNestApplication() does not run main.ts: the shared setup applies
+    // the same global config, so the test hits the real URL, /api/v1/health
+    configureApp(app);
     await app.init();
   });
 
@@ -28,5 +28,10 @@ describe('Health (e2e)', () => {
       .get('/api/v1/health')
       .expect(200)
       .expect({ status: 'ok' });
+  });
+
+  it('GET /api/v1/health does not reveal the framework (no x-powered-by)', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/health');
+    expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });
