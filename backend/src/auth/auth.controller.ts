@@ -9,6 +9,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { CookieOptions, Response } from 'express';
 import { AuthService } from './auth.service';
+import { Public } from './decorators/public.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -22,6 +23,7 @@ const TOKEN_COOKIE_OPTIONS: CookieOptions = {
   path: '/',
 };
 
+@Public()
 @Controller('auth')
 export class AuthController {
   constructor(
