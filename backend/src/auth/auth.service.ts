@@ -16,10 +16,8 @@ const BCRYPT_SALT_ROUNDS = 12;
 // PostgreSQL error code when a UNIQUE column gets a repeated value
 const UNIQUE_VIOLATION = '23505';
 // Compared when the email does not exist, so both cases take the same time
-const DUMMY_HASH = bcrypt.hashSync(
-  'dummy-password-for-timing',
-  BCRYPT_SALT_ROUNDS,
-);
+const DUMMY_HASH =
+  '$2b$12$s54MeJeKLD6gCJE27jaDkuqzSFjIhlaDBhOVqF189aipLhPrqQIKG';
 
 @Injectable()
 export class AuthService {
