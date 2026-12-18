@@ -18,7 +18,7 @@ Logstash loads every `.conf` file in `pipeline/` in lexicographical order and ru
 ## Key Design Decisions
 
 - **Log rotation & `sincedb`:** `10-input-honeypot.conf` watches `/var/log/honeypot/cowrie.json*` and stores read offsets in `/usr/share/logstash/data/sincedb-cowrie` (persisted in the `logstash_data` Docker volume). Because rename-based log rotation preserves file inodes, Logstash picks up `cowrie.json.1` without re-ingesting lines across rotations or container restarts.
-- **Offline GeoIP without a MaxMind key:** Elastic ships a pre-bundled GeoLite2 database inside `docker.elastic.co/logstash/logstash:8.13.4`. The `geoip` filter runs completely offline (`ecs_compatibility => v8`) and populates `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`) without external API calls or licence keys.
+- **Offline GeoIP without a MaxMind key:** Elastic ships a pre-bundled GeoLite2 database inside `docker.elastic.co/logstash/logstash:8.19.26`. The `geoip` filter runs completely offline (`ecs_compatibility => v8`) and populates `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`) without external API calls or licence keys.
 - **GDPR / data minimisation:** The `json` codec attaches raw lines under `[event][original]`, which would duplicate attacker-supplied credentials (`credentials.username`, `credentials.password`). `20-filter-cowrie.conf` deletes `[event][original]` along with unused metadata (`version`, `url`, `outfile`, `duration`, `src_port`, `dst_port`, etc.).
 
 ## Verification
@@ -31,7 +31,7 @@ Run Logstash's built-in config syntax test without starting Elasticsearch:
 docker run --rm -e LOGSTASH_ES_USER=x -e LOGSTASH_ES_PASSWORD=x \
   -v "$PWD/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro" \
   -v "$PWD/elk/logstash/mappings:/usr/share/logstash/mappings:ro" \
-  docker.elastic.co/logstash/logstash:8.13.4 \
+  docker.elastic.co/logstash/logstash:8.19.26 \
   logstash --config.test_and_exit -f /usr/share/logstash/pipeline
 ```
 
