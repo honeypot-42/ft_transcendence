@@ -8,6 +8,7 @@ import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID } from 'crypto';
 import { QueryFailedError } from 'typeorm';
+import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -22,7 +23,7 @@ const DUMMY_HASH = bcrypt.hashSync(
   BCRYPT_SALT_ROUNDS,
 );
 
-type TokenPayload = { sub: string; type: 'access' | 'refresh' };
+export type TokenPayload = { sub: string; type: 'access' | 'refresh' };
 
 // SHA-256, not bcrypt: bcrypt ignores everything after 72 bytes
 const hashToken = (token: string): string =>
@@ -118,6 +119,26 @@ export class AuthService {
     if (payload) {
       await this.usersService.setRefreshTokenHash(payload.sub, null);
     }
+  }
+
+  async verifyAccessToken(token: string): Promise<User> {
+    const payload = await this.jwtService
+      .verifyAsync<TokenPayload>(token)
+      .catch(() => {
+        throw new UnauthorizedException();
+      });
+    return this.validateAccessPayload(payload);
+  }
+
+  async validateAccessPayload(payload: TokenPayload): Promise<User> {
+    if (payload.type !== 'access') {
+      throw new UnauthorizedException();
+    }
+    const user = await this.usersService.findById(payload.sub);
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+    return user;
   }
 
   private async verifyRefreshToken(token: string): Promise<TokenPayload> {
