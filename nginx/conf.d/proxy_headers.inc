@@ -9,3 +9,7 @@ proxy_set_header X-Forwarded-For   $remote_addr;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_set_header Upgrade           $http_upgrade;
 proxy_set_header Connection        $connection_upgrade;
+
+# Defense in depth: drop the framework banner from any upstream response,
+# even if a service (or a future one) forgets to disable it.
+proxy_hide_header X-Powered-By;
