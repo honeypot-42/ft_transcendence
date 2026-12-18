@@ -22,6 +22,8 @@ const DUMMY_HASH = bcrypt.hashSync(
   BCRYPT_SALT_ROUNDS,
 );
 
+type TokenPayload = { sub: string; type: 'access' | 'refresh' };
+
 // SHA-256, not bcrypt: bcrypt ignores everything after 72 bytes
 const hashToken = (token: string): string =>
   createHash('sha256').update(token).digest('hex');
@@ -88,6 +90,46 @@ export class AuthService {
       user: { id: user.id, username: user.username, email: user.email },
       ...(await this.issueTokens(user.id)),
     };
+  }
+
+  async refresh(
+    refreshToken: string | undefined,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    if (!refreshToken) {
+      throw new UnauthorizedException();
+    }
+    const payload = await this.verifyRefreshToken(refreshToken);
+    const user = await this.usersService.findByIdWithRefreshTokenHash(
+      payload.sub,
+    );
+    if (user?.refreshTokenHash !== hashToken(refreshToken)) {
+      throw new UnauthorizedException();
+    }
+    return this.issueTokens(user.id);
+  }
+
+  async logout(refreshToken: string | undefined): Promise<void> {
+    if (!refreshToken) {
+      return;
+    }
+    const payload = await this.verifyRefreshToken(refreshToken).catch(
+      () => null,
+    );
+    if (payload) {
+      await this.usersService.setRefreshTokenHash(payload.sub, null);
+    }
+  }
+
+  private async verifyRefreshToken(token: string): Promise<TokenPayload> {
+    const payload = await this.jwtService
+      .verifyAsync<TokenPayload>(token)
+      .catch(() => {
+        throw new UnauthorizedException();
+      });
+    if (payload.type !== 'refresh') {
+      throw new UnauthorizedException();
+    }
+    return payload;
   }
 
   private async issueTokens(
