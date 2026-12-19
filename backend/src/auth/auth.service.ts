@@ -6,7 +6,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomUUID } from 'crypto';
 import { QueryFailedError } from 'typeorm';
+import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -18,6 +20,12 @@ const UNIQUE_VIOLATION = '23505';
 // Compared when the email does not exist, so both cases take the same time
 const DUMMY_HASH =
   '$2b$12$s54MeJeKLD6gCJE27jaDkuqzSFjIhlaDBhOVqF189aipLhPrqQIKG';
+
+export type TokenPayload = { sub: string; type: 'access' | 'refresh' };
+
+// SHA-256, not bcrypt: bcrypt ignores everything after 72 bytes
+const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class AuthService {
@@ -77,14 +85,82 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const accessToken = await this.signToken(user.id, 'access');
-    const refreshToken = await this.signToken(user.id, 'refresh');
-
     return {
       user: { id: user.id, username: user.username, email: user.email },
-      accessToken,
-      refreshToken,
+      ...(await this.issueTokens(user.id)),
     };
+  }
+
+  async refresh(
+    refreshToken: string | undefined,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    if (!refreshToken) {
+      throw new UnauthorizedException();
+    }
+    const payload = await this.verifyRefreshToken(refreshToken);
+    const user = await this.usersService.findByIdWithRefreshTokenHash(
+      payload.sub,
+    );
+    if (user?.refreshTokenHash !== hashToken(refreshToken)) {
+      throw new UnauthorizedException();
+    }
+    return this.issueTokens(user.id);
+  }
+
+  async logout(refreshToken: string | undefined): Promise<void> {
+    if (!refreshToken) {
+      return;
+    }
+    const payload = await this.verifyRefreshToken(refreshToken).catch(
+      () => null,
+    );
+    if (payload) {
+      await this.usersService.setRefreshTokenHash(payload.sub, null);
+    }
+  }
+
+  async verifyAccessToken(token: string): Promise<User> {
+    const payload = await this.jwtService
+      .verifyAsync<TokenPayload>(token)
+      .catch(() => {
+        throw new UnauthorizedException();
+      });
+    return this.validateAccessPayload(payload);
+  }
+
+  async validateAccessPayload(payload: TokenPayload): Promise<User> {
+    if (payload.type !== 'access') {
+      throw new UnauthorizedException();
+    }
+    const user = await this.usersService.findById(payload.sub);
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+    return user;
+  }
+
+  private async verifyRefreshToken(token: string): Promise<TokenPayload> {
+    const payload = await this.jwtService
+      .verifyAsync<TokenPayload>(token)
+      .catch(() => {
+        throw new UnauthorizedException();
+      });
+    if (payload.type !== 'refresh') {
+      throw new UnauthorizedException();
+    }
+    return payload;
+  }
+
+  private async issueTokens(
+    userId: string,
+  ): Promise<{ accessToken: string; refreshToken: string }> {
+    const accessToken = await this.signToken(userId, 'access');
+    const refreshToken = await this.signToken(userId, 'refresh');
+    await this.usersService.setRefreshTokenHash(
+      userId,
+      hashToken(refreshToken),
+    );
+    return { accessToken, refreshToken };
   }
 
   // sub = user id. type tells both tokens apart, so a refresh token can
@@ -96,6 +172,9 @@ export class AuthService {
     const expiresIn = this.config.getOrThrow<JwtSignOptions['expiresIn']>(
       type === 'access' ? 'jwt.accessExpiresIn' : 'jwt.refreshExpiresIn',
     );
-    return this.jwtService.signAsync({ sub: userId, type }, { expiresIn });
+    return this.jwtService.signAsync(
+      { sub: userId, type, jti: randomUUID() },
+      { expiresIn },
+    );
   }
 }
