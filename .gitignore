@@ -21,6 +21,11 @@ build/
 logs/
 *.log
 
+# Core dumps: a full copy of the process memory, including env secrets
+# (JWT_SECRET, database passwords). Never commit them.
+# Only core.<PID>, not core*, so folders like core/ are not ignored.
+core.[0-9]*
+
 # Docker volumes (local data)
 postgres_data/
 elasticsearch_data/
