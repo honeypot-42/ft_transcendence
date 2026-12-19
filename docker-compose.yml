@@ -318,6 +318,13 @@ services:
       # Overrides of the image defaults: fake hostname, SSH forwarding off, Telnet on
       - ./honeypots/cowrie/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - cowrie_logs:/cowrie/cowrie-git/var/log/cowrie
+    tmpfs:
+      # Attacker downloads live in RAM, never on the host disk, and are gone on
+      # restart (only their SHA-256 reaches the SIEM). 32m = a few files at the
+      # 10 MB cap of cowrie.cfg. noexec: nothing stored here can be run. Owned by
+      # the image user (999): without capabilities it could not write otherwise.
+      # A tmpfs counts against the memory limit below.
+      - /cowrie/cowrie-git/var/lib/cowrie/downloads:size=32m,mode=0700,uid=999,gid=999,noexec,nosuid,nodev
     networks:
       - honeypot_net
     read_only: true
