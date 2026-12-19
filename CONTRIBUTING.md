@@ -277,6 +277,32 @@ A new advisory can turn a PR red even if it does not touch dependencies.
 If gitleaks reports a real secret, removing it in a new commit is not enough:
 it is still in the history. Rotate the secret and ask for help to rewrite the branch.
 
+### Dependabot
+
+CI only runs on pull requests, so a new advisory about a version we already
+use would go unnoticed until someone opens a PR. Dependabot covers that gap:
+
+- **Alerts** (Settings → Code security): GitHub checks our lockfiles against
+  its advisory database and lists every match in **Security → Dependabot** as
+  soon as the advisory is published. No PR is needed.
+- **Version updates** (`.github/dependabot.yml`): every Monday it opens PRs
+  against `develop` for npm (`backend/`, `frontend/`), GitHub Actions and the
+  base images of our Dockerfiles. Minor and patch updates come grouped in one
+  PR per ecosystem; each major update gets its own PR. Titles follow the
+  commit convention: `chore(deps): ...` or `chore(deps-dev): ...`.
+- **Security updates are disabled**: GitHub always opens them against `main`,
+  which breaks our branch flow. A vulnerable version is fixed by the next
+  weekly run, or by hand (`npm audit fix`) if the alert is urgent.
+
+Dependabot PRs get no special treatment: they run the same CI and need one
+approval like any other PR. Nothing is merged automatically. The DevOps owner
+(P2) reviews them; frontend updates also need a look from the frontend team.
+Before approving, read the changelog of every major update. If you close a
+Dependabot PR, it will not propose that version again.
+
+Dependabot only reads `dependabot.yml` from the default branch (`main`), so
+changes to it take effect after the next release.
+
 ---
 
 ## 9. Issue workflow
