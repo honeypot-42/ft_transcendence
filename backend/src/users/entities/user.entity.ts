@@ -6,6 +6,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export const USER_ROLES = ['admin', 'analyst', 'viewer'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -24,6 +27,18 @@ export class User {
     select: false,
   })
   passwordHash!: string;
+
+  @Column({ type: 'enum', enum: USER_ROLES, default: 'viewer' })
+  role!: UserRole;
+
+  @Column({
+    name: 'refresh_token_hash',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    select: false,
+  })
+  refreshTokenHash!: string | null;
 
   @Column({ name: 'avatar_url', type: 'varchar', length: 255, nullable: true })
   avatarUrl!: string | null;

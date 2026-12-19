@@ -17,11 +17,8 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/api/v1 (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/api/v1')
-      .expect(200)
-      .expect('Hello World!');
+  it('/api/v1 (GET) is protected without a token', () => {
+    return request(app.getHttpServer()).get('/api/v1').expect(401);
   });
 
   afterEach(async () => {
