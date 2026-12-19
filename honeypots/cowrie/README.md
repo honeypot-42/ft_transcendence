@@ -23,11 +23,13 @@ compromised and design so that a compromise reaches nothing else.
 | Only channel out: its log file, read-only for Logstash | `cowrie_logs` volume | No socket or API between Cowrie and the rest. Logstash cannot be changed through it |
 | Own log volume, separate from the simulator's `honeypot_logs` | `docker-compose.yml` | Both write `cowrie.json`: one could overwrite or forge the other's events |
 | No capabilities, `no-new-privileges`, not `privileged`, non-root user (999) | `docker-compose.yml` / image | Fewer tools for a container escape |
-| Read-only root filesystem | `read_only: true` | Only `var/` (image volume: logs, downloads, host keys) is writable |
+| Read-only root filesystem | `read_only: true` | Only `var/` (image volume: logs, host keys) and the downloads tmpfs are writable |
 | CPU and memory limits | `deploy.resources` | An attack cannot starve the host |
 | SSH forwarding disabled | `cowrie.cfg` | With the default (`forwarding = true`), `ssh -L` / `ssh -D` turn Cowrie into a proxy to attack third parties from our IP |
 | Fake hostname (`web-prod-02`) | `cowrie.cfg` | The default `svr04` is a known Cowrie fingerprint |
-| Downloads kept only inside Cowrie's own volume; only their SHA-256 (`file_hash`) reaches the SIEM | Cowrie + Logstash | No other service mounts the files: the app never serves malware |
+| Downloads kept only inside Cowrie; only their SHA-256 (`file_hash`) reaches the SIEM | Cowrie + Logstash | No other service can reach the files: the app never serves malware |
+| Downloads in a `tmpfs` (RAM, 32 MB, `noexec`, `nosuid`, `nodev`), wiped on restart | `docker-compose.yml` | Malware never touches the host disk and cannot be run from there |
+| Max 10 MB per download (`download_limit_size`) | `cowrie.cfg` | The default is unlimited: a multi-GB `wget` would fill the disk or the RAM. Bigger files are dropped; the command with its URL is still logged |
 
 ### Accepted risk: outbound internet access
 
@@ -48,11 +50,14 @@ rules in the `DOCKER-USER` chain.
 ```bash
 docker compose up -d --build && docker compose ps    # all healthy
 
-# An "attack" (any password is accepted)
+# An "attack" (almost any password works; a few, like 123456, are refused on purpose)
 ssh -p 2222 -o StrictHostKeyChecking=no root@localhost
 
 # SSH forwarding is refused: "open failed: unknown channel type"
 ssh -p 2222 -N -L 18080:example.com:80 root@localhost   # then: curl localhost:18080
+
+# Downloads: tmpfs with noexec, 32 MB (no shell in the image: use its python3)
+docker exec sentinel-cowrie-1 python3 -c "print([l for l in open('/proc/mounts') if 'downloads' in l])"
 
 # Isolation: from Cowrie's network namespace no service resolves
 docker run --rm --network container:sentinel-cowrie-1 python:3.12-alpine \
