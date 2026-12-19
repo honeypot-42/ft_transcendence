@@ -8,8 +8,8 @@ Logstash loads every `.conf` file in `pipeline/` in lexicographical order and ru
 
 | File | Stage | Responsibility |
 | --- | --- | --- |
-| `pipeline/10-input-honeypot.conf` | Input | Tails `/var/log/honeypot/cowrie.json*` (`codec => json`, `tags => ["honeypot"]`) with inode-backed `sincedb`. |
-| `pipeline/20-filter-cowrie.conf` | Filter | Parses `@timestamp`, renames Cowrie fields to ECS, builds deterministic SHA-256 `event.id`, runs `geoip` (`ecs_compatibility => v8`), and removes unused fields and `[event][original]`. |
+| `pipeline/10-input-honeypot.conf` | Input | Tails `/var/log/honeypot/cowrie.json*` (simulator) and `/var/log/cowrie/cowrie.json*` (real Cowrie) (`codec => json`, `tags => ["honeypot"]`) with inode-backed `sincedb`. |
+| `pipeline/20-filter-cowrie.conf` | Filter | Drops Cowrie's own healthcheck events (`src_ip` `127.0.0.1`), parses `@timestamp`, renames Cowrie fields to ECS, builds deterministic SHA-256 `event.id`, runs `geoip` (`ecs_compatibility => v8`), and removes unused fields and `[event][original]`. |
 | `pipeline/30-filter-mitre.conf` | Filter | Maps `event.action` to `threat.technique.id` and `severity` using `mappings/mitre.yml` and `mappings/severity.yml`. |
 | `pipeline/90-output.conf` | Output | Sends `honeypot`-tagged events to the `logs-honeypot-default` data stream (`logs-honeypot` template). |
 
@@ -17,7 +17,7 @@ Logstash loads every `.conf` file in `pipeline/` in lexicographical order and ru
 
 ## Key Design Decisions
 
-- **Log rotation & `sincedb`:** `10-input-honeypot.conf` watches `/var/log/honeypot/cowrie.json*` and stores read offsets in `/usr/share/logstash/data/sincedb-cowrie` (persisted in the `logstash_data` Docker volume). Because rename-based log rotation preserves file inodes, Logstash picks up `cowrie.json.1` without re-ingesting lines across rotations or container restarts.
+- **Log rotation & `sincedb`:** `10-input-honeypot.conf` watches `/var/log/honeypot/cowrie.json*` (simulator) and `/var/log/cowrie/cowrie.json*` (real Cowrie, evaluation compose only; both mounted read-only) and stores read offsets in `/usr/share/logstash/data/sincedb-cowrie` (persisted in the `logstash_data` Docker volume). Because rename-based log rotation preserves file inodes, Logstash picks up `cowrie.json.1` without re-ingesting lines across rotations or container restarts.
 - **Offline GeoIP without a MaxMind key:** Elastic ships a pre-bundled GeoLite2 database inside `docker.elastic.co/logstash/logstash:8.19.26`. The `geoip` filter runs completely offline (`ecs_compatibility => v8`) and populates `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`) without external API calls or licence keys.
 - **GDPR / data minimisation:** The `json` codec attaches raw lines under `[event][original]`, which would duplicate attacker-supplied credentials (`credentials.username`, `credentials.password`). `20-filter-cowrie.conf` deletes `[event][original]` along with unused metadata (`version`, `url`, `outfile`, `duration`, `src_port`, `dst_port`, etc.).
 
