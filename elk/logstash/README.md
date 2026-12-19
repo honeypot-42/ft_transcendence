@@ -18,7 +18,7 @@ Logstash loads every `.conf` file in `pipeline/` in lexicographical order and ru
 ## Key Design Decisions
 
 - **Log rotation & `sincedb`:** `10-input-honeypot.conf` watches `/var/log/honeypot/cowrie.json*` and stores read offsets in `/usr/share/logstash/data/sincedb-cowrie` (persisted in the `logstash_data` Docker volume). Because rename-based log rotation preserves file inodes, Logstash picks up `cowrie.json.1` without re-ingesting lines across rotations or container restarts.
-- **Offline GeoIP without a MaxMind key:** Elastic ships a pre-bundled GeoLite2 database inside `docker.elastic.co/logstash/logstash:8.19.26`. The `geoip` filter runs completely offline (`ecs_compatibility => v8`) and populates `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`) without external API calls or licence keys.
+- **GeoIP without a MaxMind key:** No MaxMind account or licence key is required. By default Logstash 8.19 downloads Elastic's free GeoIP database from `geoip.elastic.co` on startup (accepting MaxMind's EULA automatically) and stores it under `/usr/share/logstash/data/geoip_database_management/`, enriching `source.geo.country_iso_code`, `source.geo.city_name`, and `source.geo.location` (`geo_point`). If startup has no internet access, it logs a sync error and falls back to the bundled Creative Commons database (country-level coordinates, no `city_name`). For strictly air-gapped deployments that never want the download, set `xpack.geoip.downloader.enabled: false` in `elk/logstash/config/logstash.yml` (keeps the CC database indefinitely, without `city_name`, and avoids the 30-day `_geoip_expired_database` expiry of downloaded EULA databases).
 - **GDPR / data minimisation:** The `json` codec attaches raw lines under `[event][original]`, which would duplicate attacker-supplied credentials (`credentials.username`, `credentials.password`). `20-filter-cowrie.conf` deletes `[event][original]` along with unused metadata (`version`, `url`, `outfile`, `duration`, `src_port`, `dst_port`, etc.).
 
 ## Verification
@@ -50,13 +50,13 @@ docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
   'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_search?size=1&sort=@timestamp:desc&pretty"'
 ```
 
-To verify `sincedb` prevents duplicate ingestion on restart, pause the simulator, record `_count`, restart `logstash`, and confirm `_count` does not double:
+To verify `sincedb` persists inside the `logstash_data` volume (not just inside a reused container), pause the simulator, record `_count`, recreate the `logstash` container from scratch, and confirm `_count` does not double:
 
 ```bash
 docker compose -f docker-compose.dev.yml stop simulator
 docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
   'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_count?pretty"'
-docker compose -f docker-compose.dev.yml restart logstash
+docker compose -f docker-compose.dev.yml up -d --force-recreate logstash
 docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
   'curl -fsS -u "elastic:$ELASTIC_PASSWORD" "http://localhost:9200/logs-honeypot-default/_count?pretty"'
 ```
