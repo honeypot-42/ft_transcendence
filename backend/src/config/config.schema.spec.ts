@@ -16,6 +16,7 @@ function validEnv(): Record<string, string> {
   return {
     NODE_ENV: 'test',
     PORT: '3001',
+    DOMAIN: 'localhost',
     DATABASE_URL: `postgresql://sentinel_test:${dbPassword}@localhost:5432/sentinel_test`,
     POSTGRES_USER: 'sentinel_test',
     POSTGRES_PASSWORD: dbPassword,
@@ -98,6 +99,28 @@ describe('configSchema', () => {
       expectValid({ ...validEnv(), PORT: port });
     });
   });
+  describe('DOMAIN', () => {
+    // The WebSocket handshake builds https://<DOMAIN> from it: a scheme,
+    // port or path here would make that Origin never match
+    it.each(['https://localhost', 'localhost:443', 'localhost/app', ''])(
+      'rejects DOMAIN=%j',
+      (domain) => {
+        expectInvalid({ ...validEnv(), DOMAIN: domain }, 'DOMAIN');
+      },
+    );
+
+    it('rejects a missing DOMAIN', () => {
+      expectInvalid({ ...validEnv(), DOMAIN: undefined }, 'DOMAIN');
+    });
+
+    it.each(['localhost', 'sentinel.example.com'])(
+      'accepts DOMAIN=%s',
+      (domain) => {
+        expectValid({ ...validEnv(), DOMAIN: domain });
+      },
+    );
+  });
+
   describe('NODE_ENV', () => {
     it('rejects NODE_ENV=staging', () => {
       expectInvalid({ ...validEnv(), NODE_ENV: 'staging' }, 'NODE_ENV');
@@ -214,7 +237,7 @@ describe('ConfigModule.forRoot', () => {
     // appConfig.KEY is the injection token created by registerAs('app')
     const app = moduleRef.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
-    expect(app).toEqual({ nodeEnv: 'test', port: 4000 });
+    expect(app).toEqual({ nodeEnv: 'test', port: 4000, domain: 'localhost' });
   });
 
   it('injects jwtConfig with the values from the env', async () => {
