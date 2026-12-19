@@ -66,6 +66,10 @@ it would lock the browser out of `localhost`.
 Nginx overwrites `X-Forwarded-For` and `X-Real-IP` with the real client address, so a
 client cannot spoof its IP to the backend by sending those headers.
 
+Every container runs with core dumps disabled (`ulimits: core: 0` in both compose files):
+a crashing process would otherwise write its whole memory, secrets included, to a
+`core.<PID>` file. Those files are also ignored by git, in case one is created outside Docker.
+
 ## Check it
 
 ```bash

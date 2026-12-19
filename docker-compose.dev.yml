@@ -18,6 +18,15 @@
 
 name: sentinel-dev
 
+# ─── Hardening shared by every service ───────────────────────────────────────
+# No core dumps: a crashing process would write its whole memory, secrets
+# included, to a core.<PID> file (through a bind mount, inside the repo).
+# Every service uses it as `ulimits: *no-core-dumps`. If a service needs more
+# ulimits, merge them so core stays at 0:
+#   ulimits: { <<: *no-core-dumps, nofile: 65536 }
+x-no-core-dumps: &no-core-dumps
+  core: 0
+
 # ─── Networks ────────────────────────────────────────────────────────────────
 # Each service joins only the networks it needs.
 networks:
@@ -45,6 +54,7 @@ services:
       context: ./nginx
       dockerfile: Dockerfile
     container_name: sentinel-nginx
+    ulimits: *no-core-dumps
     restart: unless-stopped
     ports:
       - "443:443"
@@ -75,6 +85,7 @@ services:
       dockerfile: Dockerfile
     container_name: sentinel-frontend
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3000"
     volumes:
@@ -102,6 +113,7 @@ services:
       target: dev
     container_name: sentinel-backend
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3001"
     volumes:
@@ -155,6 +167,7 @@ services:
     image: postgres:16-alpine
     container_name: sentinel-postgres
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -186,6 +199,7 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     container_name: sentinel-elasticsearch
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - discovery.type=single-node
       - cluster.name=sentinel-dev
@@ -219,6 +233,7 @@ services:
     image: curlimages/curl:8.10.1
     container_name: sentinel-elk-setup
     restart: "no"
+    ulimits: *no-core-dumps
     entrypoint: ["/bin/sh", "/setup/setup.sh"]
     environment:
       - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
@@ -244,6 +259,7 @@ services:
     image: docker.elastic.co/logstash/logstash:8.19.26
     container_name: sentinel-logstash
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
@@ -277,6 +293,7 @@ services:
       dockerfile: Dockerfile
     container_name: sentinel-simulator
     restart: on-failure:3
+    ulimits: *no-core-dumps
     network_mode: none
     read_only: true
     environment:
