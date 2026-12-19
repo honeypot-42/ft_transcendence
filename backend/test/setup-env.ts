@@ -9,6 +9,7 @@ const dbPassword = randomBytes(16).toString('hex');
 
 process.env.NODE_ENV = 'test';
 process.env.PORT = '3001';
+process.env.DOMAIN = 'localhost';
 process.env.POSTGRES_USER = 'sentinel_test';
 process.env.POSTGRES_PASSWORD = dbPassword;
 process.env.POSTGRES_DB = 'sentinel_test';

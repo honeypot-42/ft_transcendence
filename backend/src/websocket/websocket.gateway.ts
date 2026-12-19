@@ -1,7 +1,56 @@
-import { WebSocketGateway } from '@nestjs/websockets';
+import { Inject } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import {
+  OnGatewayConnection,
+  OnGatewayInit,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
+import { AuthService } from '../auth/auth.service';
+import { appConfig } from '../config/configuration';
+import {
+  createWsAuthMiddleware,
+  disconnectWhenSessionExpires,
+} from './ws-auth.middleware';
+import type {
+  AuthenticatedServer,
+  AuthenticatedSocket,
+} from './ws-auth.middleware';
 
-// Not registered in WebsocketModule on purpose: an unregistered provider is
-// never instantiated, so no Socket.io server is opened. It will be added to
-// the module's providers once the handshake authenticates the JWT cookie.
-@WebSocketGateway()
-export class WebsocketGateway {}
+/*
+ * Same HTTP server and port as the REST API, default path /socket.io/
+ * (the one Nginx proxies with Upgrade).
+ *
+ * WebSocket transport only. Browsers always send Origin on a WebSocket
+ * handshake, but not on same-origin GET requests, and the long-polling
+ * transport starts with one: the Origin check would refuse every
+ * legitimate browser. The client must use io({ transports: ['websocket'] }).
+ */
+@WebSocketGateway({ transports: ['websocket'] })
+export class WebsocketGateway
+  implements
+    OnGatewayInit<AuthenticatedServer>,
+    OnGatewayConnection<AuthenticatedSocket>
+{
+  @WebSocketServer()
+  server!: AuthenticatedServer;
+
+  constructor(
+    private readonly authService: AuthService,
+    @Inject(appConfig.KEY)
+    private readonly app: ConfigType<typeof appConfig>,
+  ) {}
+
+  // Runs once, when the Socket.io server is created and before any client
+  // can connect, so no connection ever skips the middleware
+  afterInit(server: AuthenticatedServer): void {
+    server.use(
+      createWsAuthMiddleware(this.authService, `https://${this.app.domain}`),
+    );
+  }
+
+  // Only sockets that passed the middleware get here
+  handleConnection(socket: AuthenticatedSocket): void {
+    disconnectWhenSessionExpires(socket);
+  }
+}

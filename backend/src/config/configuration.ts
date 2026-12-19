@@ -11,6 +11,9 @@ function requireEnv(name: string): string {
 export const appConfig = registerAs('app', () => ({
   nodeEnv: requireEnv('NODE_ENV'),
   port: Number(requireEnv('PORT')),
+  // Public name Nginx serves the app under: the WebSocket handshake only
+  // accepts connections whose Origin is https://<domain>
+  domain: requireEnv('DOMAIN'),
 }));
 
 export const databaseConfig = registerAs('database', () => ({
