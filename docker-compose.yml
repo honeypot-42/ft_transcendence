@@ -19,6 +19,15 @@
 
 name: sentinel
 
+# ─── Hardening shared by every service ───────────────────────────────────────
+# No core dumps: a crashing process would write its whole memory, secrets
+# included, to a core.<PID> file (through a bind mount, inside the repo).
+# Every service uses it as `ulimits: *no-core-dumps`. If a service needs more
+# ulimits, merge them so core stays at 0:
+#   ulimits: { <<: *no-core-dumps, nofile: 65536 }
+x-no-core-dumps: &no-core-dumps
+  core: 0
+
 # ─── Networks ────────────────────────────────────────────────────────────────
 # Each service joins only the networks it needs.
 networks:
@@ -49,6 +58,7 @@ services:
       context: ./nginx
       dockerfile: Dockerfile
     restart: unless-stopped
+    ulimits: *no-core-dumps
     ports:
       - "443:443"
       - "80:80"      # only redirects to HTTPS
@@ -81,6 +91,7 @@ services:
       dockerfile: Dockerfile
       target: prod
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3001"
     environment:
@@ -129,6 +140,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -156,6 +168,7 @@ services:
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - discovery.type=single-node
       - cluster.name=sentinel
@@ -190,6 +203,7 @@ services:
   elk-setup:
     image: curlimages/curl:8.10.1
     restart: "no"
+    ulimits: *no-core-dumps
     entrypoint: ["/bin/sh", "/setup/setup.sh"]
     environment:
       - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
@@ -213,6 +227,7 @@ services:
   logstash:
     image: docker.elastic.co/logstash/logstash:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
@@ -249,6 +264,7 @@ services:
   kibana:
     image: docker.elastic.co/kibana/kibana:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       # Served under /kibana by Nginx. rewriteBasePath: Kibana strips the prefix
       # itself, so Nginx forwards the path unchanged.
@@ -290,6 +306,7 @@ services:
   cowrie:
     image: cowrie/cowrie:3.1.12
     restart: unless-stopped
+    ulimits: *no-core-dumps
     ports:
       - "2222:2222"   # SSH
       - "2323:2223"   # Telnet (2223 inside the container)
@@ -326,6 +343,7 @@ services:
       context: ./simulator
       dockerfile: Dockerfile
     restart: unless-stopped
+    ulimits: *no-core-dumps
     network_mode: none
     read_only: true
     environment:
