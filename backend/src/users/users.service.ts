@@ -28,4 +28,19 @@ export class UsersService {
       select: { id: true, username: true, email: true, passwordHash: true },
     });
   }
+
+  findById(id: string): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { id } });
+  }
+
+  findByIdWithRefreshTokenHash(id: string): Promise<User | null> {
+    return this.usersRepository.findOne({
+      where: { id },
+      select: { id: true, refreshTokenHash: true },
+    });
+  }
+
+  async setRefreshTokenHash(id: string, hash: string | null): Promise<void> {
+    await this.usersRepository.update(id, { refreshTokenHash: hash });
+  }
 }
