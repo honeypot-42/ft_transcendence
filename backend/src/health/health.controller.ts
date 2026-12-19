@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
+import { Public } from '../auth/decorators/public.decorator';
 
 export interface HealthStatus {
   status: 'ok';
@@ -13,6 +14,7 @@ export interface HealthStatus {
  * services would mark the backend unhealthy for a problem it cannot fix.
  * Public on purpose and reveals nothing beyond "ok".
  */
+@Public()
 @Controller('health')
 export class HealthController {
   @Get()
