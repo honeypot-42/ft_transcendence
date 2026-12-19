@@ -42,7 +42,8 @@ volumes:
   elasticsearch_data:
   logstash_data:    # sincedb: how far Logstash has read each log file
   honeypot_logs:    # simulator writes, logstash reads (read-only)
-  cowrie_logs:      # cowrie writes; wired to Logstash in issue #33
+  cowrie_logs:      # cowrie writes, logstash reads (read-only). Kept apart from
+                    # honeypot_logs: both write cowrie.json and would overwrite each other
   nginx_certs:      # self-signed certificate, generated on first start
 
 # ─── Services ────────────────────────────────────────────────────────────────
@@ -238,7 +239,8 @@ services:
       - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
-      - honeypot_logs:/var/log/honeypot:ro
+      - honeypot_logs:/var/log/honeypot:ro   # simulator
+      - cowrie_logs:/var/log/cowrie:ro       # real Cowrie
       - logstash_data:/usr/share/logstash/data
     networks:
       - data_net
@@ -300,7 +302,9 @@ services:
 
   # ---------------------------------------------------------------------------
   # Cowrie — SSH/Telnet honeypot. Owner: P2
-  # Minimal and isolated here; full hardening and Logstash wiring in issue #33.
+  # Containment (see honeypots/cowrie/README.md): own network, no capabilities,
+  # read-only root filesystem, limits. Its only channel to the rest of the
+  # system is its log file, which Logstash mounts read-only.
   # Image pinned to a version: `latest` could change between evaluations.
   # ---------------------------------------------------------------------------
   cowrie:
@@ -310,10 +314,17 @@ services:
     ports:
       - "2222:2222"   # SSH
       - "2323:2223"   # Telnet (2223 inside the container)
-    environment:
-      - COWRIE_TELNET_ENABLED=yes
     volumes:
+      # Overrides of the image defaults: fake hostname, SSH forwarding off, Telnet on
+      - ./honeypots/cowrie/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - cowrie_logs:/cowrie/cowrie-git/var/log/cowrie
+    tmpfs:
+      # Attacker downloads live in RAM, never on the host disk, and are gone on
+      # restart (only their SHA-256 reaches the SIEM). 32m = a few files at the
+      # 10 MB cap of cowrie.cfg. noexec: nothing stored here can be run. Owned by
+      # the image user (999): without capabilities it could not write otherwise.
+      # A tmpfs counts against the memory limit below.
+      - /cowrie/cowrie-git/var/lib/cowrie/downloads:size=32m,mode=0700,uid=999,gid=999,noexec,nosuid,nodev
     networks:
       - honeypot_net
     read_only: true
