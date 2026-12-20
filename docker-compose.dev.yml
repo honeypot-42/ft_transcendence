@@ -122,6 +122,8 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3001
+      # Same value Nginx uses: the WebSocket handshake checks Origin against it
+      - DOMAIN=${DOMAIN:-localhost}
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
