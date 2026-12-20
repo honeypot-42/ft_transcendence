@@ -125,13 +125,19 @@ export class AuthService {
     }
   }
 
-  async verifyAccessToken(token: string): Promise<User> {
+  // For the WebSocket handshake, which has no Passport. It also returns when
+  // the token expires, so the socket can be closed at that same moment.
+  async verifyAccessToken(
+    token: string,
+  ): Promise<{ user: User; expiresAt: Date }> {
     const payload = await this.jwtService
-      .verifyAsync<TokenPayload>(token)
+      .verifyAsync<TokenPayload & { exp: number }>(token)
       .catch(() => {
         throw new UnauthorizedException();
       });
-    return this.validateAccessPayload(payload);
+    const user = await this.validateAccessPayload(payload);
+    // exp is in seconds since the epoch (JWT standard), Date wants ms
+    return { user, expiresAt: new Date(payload.exp * 1000) };
   }
 
   async validateAccessPayload(payload: TokenPayload): Promise<User> {
