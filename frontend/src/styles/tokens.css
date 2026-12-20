@@ -1,0 +1,57 @@
+:root {
+  /* ==========================================================================
+     1. COLOR PALETTE — DARK THEME (SENTINEL)
+     ========================================================================== */
+
+  /* Surfaces & Borders (layered depth) */
+  --color-surface: #0b0f19;
+  --color-surface-elevated: #111827;
+  --color-surface-card: #161f33;
+  --color-surface-hover: #1e293b;
+  --color-border: #263248;
+
+  /* Text Hierarchy */
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #64748b;
+
+  /* Brand & Interactive Accents */
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2563eb;
+  --color-accent: #06b6d4;
+  --color-accent-subtle: rgba(6, 182, 212, 0.14);
+
+  /* Threat Severity & Semantic Status */
+  --color-threat-critical: #ef4444;
+  --color-threat-high: #f97316;
+  --color-threat-medium: #eab308;
+  --color-threat-low: #22c55e;
+  --color-status-info: #38bdf8;
+  --color-status-success: #10b981;
+  --color-status-warning: #f59e0b;
+  --color-status-error: #f43f5e;
+
+  /* ==========================================================================
+     2. TYPOGRAPHY
+     ========================================================================== */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ==========================================================================
+     3. SPACING & LAYOUT DIMENSIONS
+     ========================================================================== */
+  --spacing-page: 1.5rem;
+  --spacing-section: 1.25rem;
+  --spacing-card: 1rem;
+  --sidebar-width-expanded: 15rem; /* 240px */
+  --sidebar-width-collapsed: 4.5rem; /* 72px */
+  --footer-height: 3rem; /* 48px */
+
+  /* ==========================================================================
+     4. SHADOWS & ELEVATION
+     ========================================================================== */
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 4px 12px -1px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.75);
+  --shadow-accent-glow: 0 0 16px rgba(6, 182, 212, 0.25);
+}

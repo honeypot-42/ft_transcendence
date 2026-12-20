@@ -116,6 +116,25 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      # Builds the schema from scratch with every migration, on the empty
+      # database of this job. A broken migration fails here, before any
+      # test runs. DATABASE_URL is set per step so it does not clash with
+      # the one test/setup-env.ts generates for the e2e tests.
+      - name: Run migrations
+        env:
+          DATABASE_URL: postgresql://sentinel_test@localhost:5432/sentinel_test
+        run: npm run migration:run
+
+      # `migration:revert` only undoes the latest migration (usually the one
+      # the PR adds). Applying it again proves its down() leaves the schema
+      # clean enough for up() to run a second time.
+      - name: Revert and re-run latest migration
+        env:
+          DATABASE_URL: postgresql://sentinel_test@localhost:5432/sentinel_test
+        run: |
+          npm run migration:revert
+          npm run migration:run
+
       - name: Type check
         run: npx tsc --noEmit -p tsconfig.json
 
@@ -182,6 +201,49 @@ jobs:
             echo "Validating $file"
             docker compose -f "$file" --env-file .env.example config -q
           done
+
+      # Only Nginx (80/443) and Cowrie (2222/2323) may publish ports on the
+      # host, and no service may reach the Docker socket (docs/security.md).
+      # `config` resolves variables and both port syntaxes first, so a port
+      # cannot hide behind `${VAR}:5432`. Only ports and bind mounts are
+      # printed, never the resolved file, which could contain env values.
+      - name: Check published ports and docker.sock
+        env:
+          ALLOWED_PORTS: 80 443 2222 2323
+        run: |
+          status=0
+          for file in docker-compose*.yml; do
+            echo "Checking $file"
+            config="$(docker compose -f "$file" --env-file .env.example config --format json)"
+
+            # One "service<TAB>published" line per port. An empty published
+            # port means Docker picks a random one: it is published too.
+            ports="$(jq -r '.services | to_entries[] | .key as $s
+              | (.value.ports // [])[] | [$s, (.published // "")] | @tsv' <<< "$config")"
+            while IFS=$'\t' read -r service published; do
+              [ -n "$service" ] || continue
+              echo "  $service publishes ${published:-a random port}"
+              if [[ " $ALLOWED_PORTS " != *" $published "* ]]; then
+                echo "::error file=$file::$service publishes port '${published:-random}' on the host (allowed: $ALLOWED_PORTS)"
+                status=1
+              fi
+            done <<< "$ports"
+
+            # Mounting a parent folder of the socket gives the same access.
+            mounts="$(jq -r '.services | to_entries[] | .key as $s
+              | (.value.volumes // [])[] | select(.type == "bind")
+              | [$s, .source] | @tsv' <<< "$config")"
+            while IFS=$'\t' read -r service source; do
+              [ -n "$service" ] || continue
+              case "${source%/}" in
+                */docker.sock | "" | /run | /var/run)
+                  echo "::error file=$file::$service mounts $source, which gives control of the Docker host"
+                  status=1
+                  ;;
+              esac
+            done <<< "$mounts"
+          done
+          exit "$status"
 
       - name: Lint Dockerfiles
         run: |

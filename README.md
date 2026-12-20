@@ -48,7 +48,7 @@ No external API key is required to run the project.
 ### Run
 
 ```bash
-docker compose up --build                              # evaluation stack (planned)
+docker compose up --build                              # evaluation stack (frontend pending)
 docker compose -f docker-compose.dev.yml up --build    # development stack
 ```
 
@@ -57,10 +57,13 @@ docker compose -f docker-compose.dev.yml up --build    # development stack
 | https://localhost | Application |
 | https://localhost/api/v1 | REST API |
 | https://localhost/api/docs | API documentation (planned) |
+| https://localhost/kibana/ | Kibana (evaluation stack only, login required) |
+| `ssh -p 2222 root@localhost` · `telnet localhost 2323` | Cowrie honeypot (evaluation stack only) |
 
 All traffic goes through Nginx over HTTPS; `http://localhost` redirects to HTTPS. The local
 certificate is self-signed, so the browser shows a warning the first time. Nginx is the only
-service that publishes ports: see [nginx/README.md](./nginx/README.md).
+service of the application that publishes ports (the Cowrie honeypot publishes 2222 and 2323):
+see [nginx/README.md](./nginx/README.md).
 
 ## Resources
 

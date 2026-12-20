@@ -18,6 +18,15 @@
 
 name: sentinel-dev
 
+# ─── Hardening shared by every service ───────────────────────────────────────
+# No core dumps: a crashing process would write its whole memory, secrets
+# included, to a core.<PID> file (through a bind mount, inside the repo).
+# Every service uses it as `ulimits: *no-core-dumps`. If a service needs more
+# ulimits, merge them so core stays at 0:
+#   ulimits: { <<: *no-core-dumps, nofile: 65536 }
+x-no-core-dumps: &no-core-dumps
+  core: 0
+
 # ─── Networks ────────────────────────────────────────────────────────────────
 # Each service joins only the networks it needs.
 networks:
@@ -45,6 +54,7 @@ services:
       context: ./nginx
       dockerfile: Dockerfile
     container_name: sentinel-nginx
+    ulimits: *no-core-dumps
     restart: unless-stopped
     ports:
       - "443:443"
@@ -56,8 +66,10 @@ services:
     networks:
       - edge_net
     depends_on:
-      - frontend
-      - backend
+      frontend:
+        condition: service_started
+      backend:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -72,6 +84,7 @@ services:
       dockerfile: Dockerfile
     container_name: sentinel-frontend
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3000"
     volumes:
@@ -99,6 +112,7 @@ services:
       target: dev
     container_name: sentinel-backend
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3001"
     volumes:
@@ -107,8 +121,11 @@ services:
     environment:
       - NODE_ENV=development
       - PORT=3001
+      # Same value Nginx uses: the WebSocket handshake checks Origin against it
+      - DOMAIN=${DOMAIN:-localhost}
       - JWT_SECRET=${JWT_SECRET}
-      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
+      - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
+      - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
       # Built here from POSTGRES_*, so inside Docker it can never drift from
       # the database credentials. It takes precedence over the value in .env.
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -124,6 +141,12 @@ services:
       - edge_net
       - app_net
       - data_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -145,6 +168,7 @@ services:
     image: postgres:16-alpine
     container_name: sentinel-postgres
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -173,9 +197,10 @@ services:
   # TLS ends at Nginx and Elasticsearch is never reachable from outside.
   # ---------------------------------------------------------------------------
   elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     container_name: sentinel-elasticsearch
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - discovery.type=single-node
       - cluster.name=sentinel-dev
@@ -209,6 +234,7 @@ services:
     image: curlimages/curl:8.10.1
     container_name: sentinel-elk-setup
     restart: "no"
+    ulimits: *no-core-dumps
     entrypoint: ["/bin/sh", "/setup/setup.sh"]
     environment:
       - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
@@ -231,15 +257,18 @@ services:
   # honeypots and the rest of the system is a file.
   # ---------------------------------------------------------------------------
   logstash:
-    image: docker.elastic.co/logstash/logstash:8.13.4
+    image: docker.elastic.co/logstash/logstash:8.19.26
     container_name: sentinel-logstash
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
       - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
-      - XPACK_MONITORING_ENABLED=false
     volumes:
+      # Read-only settings: API on loopback only. Logstash settings go in this
+      # file, never as environment variables (see the file header).
+      - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
       - honeypot_logs:/var/log/honeypot:ro
@@ -265,6 +294,7 @@ services:
       dockerfile: Dockerfile
     container_name: sentinel-simulator
     restart: on-failure:3
+    ulimits: *no-core-dumps
     network_mode: none
     read_only: true
     environment:

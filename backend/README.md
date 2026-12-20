@@ -191,7 +191,7 @@ these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 | Variable | Source in `.env` | Purpose |
 |----------|------------------|---------|
 | `NODE_ENV`, `PORT` | set by compose | Runtime mode and internal port (default `3001`) |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | `JWT_SECRET`, `JWT_EXPIRES_IN` | Sign and expire JWT tokens |
+| `JWT_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | same names (optional: default `15m` / `7d`) | Sign and expire the access and refresh tokens |
 | `DATABASE_URL` | built by compose from `POSTGRES_*` | PostgreSQL connection string |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | same names | PostgreSQL credentials |
 | `ELASTICSEARCH_URL` | set by compose | Elasticsearch service address |

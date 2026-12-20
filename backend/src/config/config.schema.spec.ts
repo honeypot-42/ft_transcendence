@@ -16,12 +16,14 @@ function validEnv(): Record<string, string> {
   return {
     NODE_ENV: 'test',
     PORT: '3001',
+    DOMAIN: 'localhost',
     DATABASE_URL: `postgresql://sentinel_test:${dbPassword}@localhost:5432/sentinel_test`,
     POSTGRES_USER: 'sentinel_test',
     POSTGRES_PASSWORD: dbPassword,
     POSTGRES_DB: 'sentinel_test',
     JWT_SECRET: randomBytes(32).toString('hex'),
-    JWT_EXPIRES_IN: '15m',
+    JWT_ACCESS_EXPIRES_IN: '15m',
+    JWT_REFRESH_EXPIRES_IN: '7d',
     ELASTICSEARCH_URL: 'http://localhost:9200',
     ELASTICSEARCH_USER: 'sentinel_test',
     ELASTICSEARCH_PASSWORD: '',
@@ -97,6 +99,28 @@ describe('configSchema', () => {
       expectValid({ ...validEnv(), PORT: port });
     });
   });
+  describe('DOMAIN', () => {
+    // The WebSocket handshake builds https://<DOMAIN> from it: a scheme,
+    // port or path here would make that Origin never match
+    it.each(['https://localhost', 'localhost:443', 'localhost/app', ''])(
+      'rejects DOMAIN=%j',
+      (domain) => {
+        expectInvalid({ ...validEnv(), DOMAIN: domain }, 'DOMAIN');
+      },
+    );
+
+    it('rejects a missing DOMAIN', () => {
+      expectInvalid({ ...validEnv(), DOMAIN: undefined }, 'DOMAIN');
+    });
+
+    it.each(['localhost', 'sentinel.example.com'])(
+      'accepts DOMAIN=%s',
+      (domain) => {
+        expectValid({ ...validEnv(), DOMAIN: domain });
+      },
+    );
+  });
+
   describe('NODE_ENV', () => {
     it('rejects NODE_ENV=staging', () => {
       expectInvalid({ ...validEnv(), NODE_ENV: 'staging' }, 'NODE_ENV');
@@ -141,13 +165,12 @@ describe('configSchema', () => {
       );
     });
 
-    it.each(['15', '15 m', '15w', 'forever'])(
-      'rejects JWT_EXPIRES_IN=%s',
-      (expiresIn) => {
-        expectInvalid(
-          { ...validEnv(), JWT_EXPIRES_IN: expiresIn },
-          'JWT_EXPIRES_IN',
-        );
+    describe.each(['JWT_ACCESS_EXPIRES_IN', 'JWT_REFRESH_EXPIRES_IN'])(
+      '%s',
+      (key) => {
+        it.each(['15', '15 m', '15w', 'forever'])('rejects %s', (value) => {
+          expectInvalid({ ...validEnv(), [key]: value }, key);
+        });
       },
     );
 
@@ -166,7 +189,8 @@ describe('configSchema', () => {
       'POSTGRES_PASSWORD',
       'POSTGRES_DB',
       'JWT_SECRET',
-      'JWT_EXPIRES_IN',
+      'JWT_ACCESS_EXPIRES_IN',
+      'JWT_REFRESH_EXPIRES_IN',
       'ELASTICSEARCH_URL',
       'ELASTICSEARCH_USER',
     ])('rejects the env when %s is missing', (key) => {
@@ -213,7 +237,7 @@ describe('ConfigModule.forRoot', () => {
     // appConfig.KEY is the injection token created by registerAs('app')
     const app = moduleRef.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
-    expect(app).toEqual({ nodeEnv: 'test', port: 4000 });
+    expect(app).toEqual({ nodeEnv: 'test', port: 4000, domain: 'localhost' });
   });
 
   it('injects jwtConfig with the values from the env', async () => {
@@ -221,7 +245,11 @@ describe('ConfigModule.forRoot', () => {
 
     const jwt = moduleRef.get<ConfigType<typeof jwtConfig>>(jwtConfig.KEY);
 
-    expect(jwt).toEqual({ secret: env.JWT_SECRET, expiresIn: '15m' });
+    expect(jwt).toEqual({
+      secret: env.JWT_SECRET,
+      accessExpiresIn: '15m',
+      refreshExpiresIn: '7d',
+    });
   });
 
   it('exposes the namespaces through ConfigService', async () => {

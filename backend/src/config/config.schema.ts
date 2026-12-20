@@ -5,6 +5,8 @@ export const configSchema = Joi.object({
     .valid('development', 'production', 'test')
     .default('development'),
   PORT: Joi.number().port().min(1024).max(49151).default(3001),
+  // A bare host name (localhost, sentinel.example.com): no scheme, no port
+  DOMAIN: Joi.string().hostname().required(),
   DATABASE_URL: Joi.string()
     .uri({ scheme: ['postgres', 'postgresql'] })
     .required(),
@@ -14,7 +16,10 @@ export const configSchema = Joi.object({
 
   // openssl rand -hex 32 → 64 chars.
   JWT_SECRET: Joi.string().min(64).required(),
-  JWT_EXPIRES_IN: Joi.string()
+  JWT_ACCESS_EXPIRES_IN: Joi.string()
+    .pattern(/^\d+[smhd]$/)
+    .required(),
+  JWT_REFRESH_EXPIRES_IN: Joi.string()
     .pattern(/^\d+[smhd]$/)
     .required(),
 

@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { join } from 'node:path';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import cookieParser from 'cookie-parser';
 import {
   appConfig,
   databaseConfig,
@@ -15,6 +16,7 @@ import { UsersModule } from './users/users.module';
 import { AttacksModule } from './attacks/attacks.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
+import { HealthModule } from './health/health.module';
 import { configSchema } from './config/config.schema';
 
 @Module({
@@ -42,8 +44,13 @@ import { configSchema } from './config/config.schema';
     AttacksModule,
     WebsocketModule,
     ElasticsearchModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(cookieParser()).forRoutes('{*path}');
+  }
+}

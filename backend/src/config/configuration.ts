@@ -11,6 +11,9 @@ function requireEnv(name: string): string {
 export const appConfig = registerAs('app', () => ({
   nodeEnv: requireEnv('NODE_ENV'),
   port: Number(requireEnv('PORT')),
+  // Public name Nginx serves the app under: the WebSocket handshake only
+  // accepts connections whose Origin is https://<domain>
+  domain: requireEnv('DOMAIN'),
 }));
 
 export const databaseConfig = registerAs('database', () => ({
@@ -19,7 +22,8 @@ export const databaseConfig = registerAs('database', () => ({
 
 export const jwtConfig = registerAs('jwt', () => ({
   secret: requireEnv('JWT_SECRET'),
-  expiresIn: requireEnv('JWT_EXPIRES_IN'),
+  accessExpiresIn: requireEnv('JWT_ACCESS_EXPIRES_IN'),
+  refreshExpiresIn: requireEnv('JWT_REFRESH_EXPIRES_IN'),
 }));
 
 export const elasticsearchConfig = registerAs('elasticsearch', () => ({

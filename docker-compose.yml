@@ -1,0 +1,375 @@
+# docker-compose.yml
+#
+# Evaluation stack: the whole project with one command, on a clean machine,
+# with no external keys. Production images (nothing mounted from the host).
+#   https://localhost            → frontend
+#   https://localhost/api/...    → backend (NestJS)
+#   wss://localhost/socket.io/   → backend (Socket.IO)
+#   https://localhost/kibana/    → Kibana (login required)
+#   ssh -p 2222 / telnet :2323   → Cowrie honeypot
+#
+# Only Nginx (80, 443) and Cowrie (2222, 2323) publish ports. Other services
+# are reached with `docker compose exec <service> ...`.
+#
+# Usage:
+#   cp .env.example .env            # and fill in the secrets
+#   docker compose up --build
+#   docker compose ps               # every service "healthy" (elk-setup: exited 0)
+#   docker compose down             # add -v to also remove the volumes
+
+name: sentinel
+
+# ─── Hardening shared by every service ───────────────────────────────────────
+# No core dumps: a crashing process would write its whole memory, secrets
+# included, to a core.<PID> file (through a bind mount, inside the repo).
+# Every service uses it as `ulimits: *no-core-dumps`. If a service needs more
+# ulimits, merge them so core stays at 0:
+#   ulimits: { <<: *no-core-dumps, nofile: 65536 }
+x-no-core-dumps: &no-core-dumps
+  core: 0
+
+# ─── Networks ────────────────────────────────────────────────────────────────
+# Each service joins only the networks it needs.
+networks:
+  edge_net:       # nginx ↔ frontend, backend, kibana
+  app_net:        # backend ↔ postgres
+  data_net:       # backend, logstash, kibana, elk-setup ↔ elasticsearch
+  honeypot_net:   # cowrie only: an attacker who escapes it sees no other service
+
+# ─── Volumes ─────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+  elasticsearch_data:
+  logstash_data:    # sincedb: how far Logstash has read each log file
+  honeypot_logs:    # simulator writes, logstash reads (read-only)
+  cowrie_logs:      # cowrie writes, logstash reads (read-only). Kept apart from
+                    # honeypot_logs: both write cowrie.json and would overwrite each other
+  nginx_certs:      # self-signed certificate, generated on first start
+
+# ─── Services ────────────────────────────────────────────────────────────────
+services:
+
+  # ---------------------------------------------------------------------------
+  # Nginx — single entry point (HTTPS). Owner: P2
+  # Healthcheck defined in nginx/Dockerfile (GET https://127.0.0.1/healthz).
+  # Upstreams are resolved per request, so Nginx starts even if one is down.
+  # ---------------------------------------------------------------------------
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    ports:
+      - "443:443"
+      - "80:80"      # only redirects to HTTPS
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    volumes:
+      - nginx_certs:/etc/nginx/ssl
+    networks:
+      - edge_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  # ---------------------------------------------------------------------------
+  # Frontend — production build served as static files. Owner: P1
+  # Added when frontend/Dockerfile exists (issue #44).
+  # ---------------------------------------------------------------------------
+
+  # ---------------------------------------------------------------------------
+  # Backend — NestJS, `prod` image (compiled code, no devDependencies). Owner: P2
+  # Pending migrations run on startup (see backend/DOCKER.md).
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: prod
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    expose:
+      - "3001"
+    environment:
+      # production: the config schema requires an Elasticsearch password of 32+ characters
+      - NODE_ENV=production
+      - PORT=3001
+      # Same value Nginx uses: the WebSocket handshake checks Origin against it
+      - DOMAIN=${DOMAIN:-localhost}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
+      - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
+      # Built here from POSTGRES_*, so it can never drift from the database credentials
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      # Read-only user created by elk-setup (role sentinel_reader), never `elastic`
+      - ELASTICSEARCH_USER=${BACKEND_ES_USER}
+      - ELASTICSEARCH_PASSWORD=${BACKEND_ES_PASSWORD}
+      - VIRUSTOTAL_API_KEY=${VIRUSTOTAL_API_KEY:-}
+    networks:
+      - edge_net
+      - app_net
+      - data_net
+    healthcheck:
+      # busybox wget from the Alpine image; /health only says the process answers HTTP
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      elk-setup:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
+  # ---------------------------------------------------------------------------
+  # Database — PostgreSQL 16. Owner: P5
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app_net
+    healthcheck:
+      # $$ → the variables are read inside the container when the check runs
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  # ---------------------------------------------------------------------------
+  # Search & Analytics — Elasticsearch 8. Owner: P3
+  # Security enabled. Plain HTTP only inside data_net: never reachable from outside.
+  # ---------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    environment:
+      - discovery.type=single-node
+      - cluster.name=sentinel
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      # Password of the `elastic` superuser: used only by elk-setup and the healthcheck
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - ES_JAVA_OPTS=-Xms512m -Xmx1g
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - data_net
+    healthcheck:
+      # Single node: replicas can never be assigned, so wait for "yellow", not "green".
+      # gitleaks:allow → false positive of rule curl-auth-user: the password is the
+      # container's variable, read when the check runs, not a value in this file.
+      test: ["CMD-SHELL", "curl -fsS -u elastic:$${ELASTIC_PASSWORD} 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null"] # gitleaks:allow
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+
+  # ---------------------------------------------------------------------------
+  # ELK setup — one-shot: ILM, templates, least-privilege roles and users. Owner: P3
+  # No healthcheck: it is not a long-running service. The others wait for it
+  # with `service_completed_successfully` (exit code 0).
+  # ---------------------------------------------------------------------------
+  elk-setup:
+    image: curlimages/curl:8.10.1
+    restart: "no"
+    ulimits: *no-core-dumps
+    entrypoint: ["/bin/sh", "/setup/setup.sh"]
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
+      - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
+      - BACKEND_ES_USER=${BACKEND_ES_USER}
+      - BACKEND_ES_PASSWORD=${BACKEND_ES_PASSWORD}
+      # Kibana runs here, so its password is required (not optional as in development)
+      - KIBANA_SYSTEM_PASSWORD=${KIBANA_SYSTEM_PASSWORD:?KIBANA_SYSTEM_PASSWORD must be set in .env}
+    volumes:
+      - ./elk/elasticsearch:/setup:ro
+    networks:
+      - data_net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  # Logstash — honeypot pipeline: Cowrie JSON → ECS + GeoIP → Elasticsearch. Owner: P3
+  # ---------------------------------------------------------------------------
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.19.26
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    environment:
+      - LS_JAVA_OPTS=-Xms256m -Xmx512m
+      - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
+      - LOGSTASH_ES_PASSWORD=${LOGSTASH_ES_PASSWORD}
+    volumes:
+      # Read-only settings: API on loopback only. Logstash settings go in this
+      # file, never as environment variables (see the file header).
+      - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
+      - honeypot_logs:/var/log/honeypot:ro   # simulator
+      - cowrie_logs:/var/log/cowrie:ro       # real Cowrie
+      - logstash_data:/usr/share/logstash/data
+    networks:
+      - data_net
+    healthcheck:
+      # Monitoring API on port 9600: not published, reachable only inside data_net
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9600/ >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      elk-setup:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  # ---------------------------------------------------------------------------
+  # Kibana — behind Nginx at /kibana/, login required. Owner: P3
+  # Connects as `kibana_system` (password set by elk-setup), never as `elastic`.
+  # ---------------------------------------------------------------------------
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.26
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    environment:
+      # Served under /kibana by Nginx. rewriteBasePath: Kibana strips the prefix
+      # itself, so Nginx forwards the path unchanged.
+      - SERVER_BASEPATH=/kibana
+      - SERVER_REWRITEBASEPATH=true
+      - SERVER_PUBLICBASEURL=https://${DOMAIN:-localhost}/kibana
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${KIBANA_SYSTEM_PASSWORD:?KIBANA_SYSTEM_PASSWORD must be set in .env}
+      - TELEMETRY_OPTIN=false
+    expose:
+      - "5601"
+    networks:
+      - edge_net
+      - data_net
+    healthcheck:
+      # /api/status needs a login when security is on. A redirect (302) to the
+      # login page means Kibana is up and serving; any other code means not ready.
+      test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost:5601/kibana/ | grep -q 302"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      elk-setup:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          # Node sizes its heap from this limit (~60 %). Kibana 8.19 runs out of
+          # heap with 768m, so keep at least 1g.
+          memory: 1g
+
+  # ---------------------------------------------------------------------------
+  # Cowrie — SSH/Telnet honeypot. Owner: P2
+  # Containment (see honeypots/cowrie/README.md): own network, no capabilities,
+  # read-only root filesystem, limits. Its only channel to the rest of the
+  # system is its log file, which Logstash mounts read-only.
+  # Image pinned to a version: `latest` could change between evaluations.
+  # ---------------------------------------------------------------------------
+  cowrie:
+    image: cowrie/cowrie:3.1.12
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    ports:
+      - "2222:2222"   # SSH
+      - "2323:2223"   # Telnet (2223 inside the container)
+    volumes:
+      # Overrides of the image defaults: fake hostname, SSH forwarding off, Telnet on
+      - ./honeypots/cowrie/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
+      - cowrie_logs:/cowrie/cowrie-git/var/log/cowrie
+    tmpfs:
+      # Attacker downloads live in RAM, never on the host disk, and are gone on
+      # restart (only their SHA-256 reaches the SIEM). 32m = a few files at the
+      # 10 MB cap of cowrie.cfg. noexec: nothing stored here can be run. Owned by
+      # the image user (999): without capabilities it could not write otherwise.
+      # A tmpfs counts against the memory limit below.
+      - /cowrie/cowrie-git/var/lib/cowrie/downloads:size=32m,mode=0700,uid=999,gid=999,noexec,nosuid,nodev
+    networks:
+      - honeypot_net
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # Distroless image: no shell, no curl. Its own Python checks the SSH port.
+      test: ["CMD", "/cowrie/cowrie-env/bin/python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 2222), 3).close()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
+
+  # ---------------------------------------------------------------------------
+  # Attack Simulator — realistic honeypot logs, so the dashboard has data
+  # during the evaluation. Healthcheck defined in simulator/Dockerfile.
+  # ---------------------------------------------------------------------------
+  simulator:
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    network_mode: none
+    read_only: true
+    environment:
+      - SIMULATOR_MODE=${SIMULATOR_MODE:-basic}
+      - SIMULATOR_RATE=${SIMULATOR_RATE:-}
+    volumes:
+      - honeypot_logs:/var/log/honeypot
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128m
