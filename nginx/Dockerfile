@@ -1,5 +1,5 @@
 # Nginx — single entry point of the application (HTTPS only).
-FROM nginx:1.30-alpine
+FROM nginx:1.31-alpine
 
 # openssl is only needed to create the self-signed certificate on first start.
 # Not pinned: Alpine removes old package versions from its mirrors, so a pinned
