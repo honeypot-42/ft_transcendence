@@ -114,8 +114,14 @@ export class AuthService {
     const payload = await this.verifyRefreshToken(refreshToken).catch(
       () => null,
     );
-    if (payload) {
-      await this.usersService.setRefreshTokenHash(payload.sub, null);
+    if (!payload) {
+      return;
+    }
+    const user = await this.usersService.findByIdWithRefreshTokenHash(
+      payload.sub,
+    );
+    if (user?.refreshTokenHash === hashToken(refreshToken)) {
+      await this.usersService.setRefreshTokenHash(user.id, null);
     }
   }
 
