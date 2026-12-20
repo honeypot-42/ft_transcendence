@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Bell,
   ChevronLeft,
   ChevronRight,
+  LogIn,
+  LogOut,
   Map,
   MessageSquare,
   Shield,
   User,
 } from 'lucide-react';
+import { useAuth } from '../../auth/auth-context';
 
 interface NavItem {
   label: string;
@@ -27,6 +30,13 @@ const NAV_ITEMS: NavItem[] = [
 
 export function AppLayout() {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-surface text-primary flex">
@@ -77,7 +87,31 @@ export function AppLayout() {
         </div>
 
         {/* Collapse / Expand Toggle Button */}
-        <div className="p-3 border-t border-border">
+        <div className="p-3 border-t border-border space-y-1">
+          {user ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              title={isCollapsed ? `Sign out ${user.username}` : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-colors ${
+                isCollapsed ? 'justify-center' : ''
+              }`}
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              {!isCollapsed && <span className="truncate">Sign out {user.username}</span>}
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              title={isCollapsed ? 'Sign in' : undefined}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-colors ${
+                isCollapsed ? 'justify-center' : ''
+              }`}
+            >
+              <LogIn className="h-4 w-4 shrink-0" />
+              {!isCollapsed && <span>Sign in</span>}
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
