@@ -14,3 +14,6 @@ export type UserRoom = `user:${string}`;
 export function userRoom(userId: string): UserRoom {
   return `user:${userId}`;
 }
+
+// Every room the server can emit to
+export type RealtimeRoom = typeof ATTACKS_ROOM | UserRoom;
