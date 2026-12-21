@@ -88,8 +88,8 @@ services:
       context: ./frontend
       target: prod
       dockerfile: Dockerfile
-    container_name: sentinel-frontend
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3000"
     networks:
@@ -99,6 +99,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128m
 
   # ---------------------------------------------------------------------------
   # Backend — NestJS, `prod` image (compiled code, no devDependencies). Owner: P2
