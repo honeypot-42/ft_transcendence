@@ -147,9 +147,11 @@ backend/
 │   │   ├── attacks.controller.ts  # Routes: GET /attacks, POST /attacks/search
 │   │   └── attacks.service.ts     # Logic: Elasticsearch queries
 │   │
-│   ├── websocket/                 # [P2] Real-time communication
-│   │   ├── websocket.module.ts
-│   │   └── websocket.gateway.ts   # Socket.io gateway (registered once the handshake is authenticated)
+│   ├── realtime/                  # [P2] Real-time communication (Socket.io)
+│   │   ├── realtime.module.ts
+│   │   ├── realtime.gateway.ts    # Socket.io gateway: every connection passes the handshake check first
+│   │   ├── ws-auth.middleware.ts  # Handshake check: exact Origin + access_token cookie (JWT)
+│   │   └── ws-auth.middleware.spec.ts
 │   │
 │   └── elasticsearch/             # [P2] Elasticsearch connection
 │       ├── elasticsearch.module.ts
@@ -247,7 +249,7 @@ these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 | `auth/` | P5 | Empty stub | S2 (register/login endpoints) |
 | `users/` | P5 | Empty stub | S3 (user CRUD) |
 | `attacks/` | P2 | Empty stub | S4–S6 (ES queries) |
-| `websocket/` | P2 | Gateway skeleton, not registered | S3 (authenticated Socket.io gateway) |
+| `realtime/` (was `websocket/`) | P2 | Gateway skeleton, not registered | S3 (authenticated Socket.io gateway), S4 (rooms and `RealtimeService`, #26) |
 | `elasticsearch/` | P2 | Empty stub | S4 (queries) |
 
 ---
