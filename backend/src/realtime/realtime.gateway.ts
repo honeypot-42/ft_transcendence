@@ -32,6 +32,9 @@ const MAX_MESSAGE_BYTES = 16 * 1024;
  * handshake, but not on same-origin GET requests, and the long-polling
  * transport starts with one: the Origin check would refuse every
  * legitimate browser. The client must use io({ transports: ['websocket'] }).
+ * maxHttpBufferSize: the biggest message a client can send, in bytes. Over
+ * it, Socket.io closes the connection before reading the message. The
+ * default (1 MB) is far more than any event of ours needs.
  */
 @WebSocketGateway({
   transports: ['websocket'],
