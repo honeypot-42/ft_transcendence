@@ -8,6 +8,7 @@ import {
 } from '@nestjs/websockets';
 import { AuthService } from '../auth/auth.service';
 import { appConfig } from '../config/configuration';
+import { ATTACKS_ROOM, userRoom } from './realtime.rooms';
 import {
   createWsAuthMiddleware,
   disconnectWhenSessionExpires,
@@ -48,9 +49,11 @@ export class RealtimeGateway
       createWsAuthMiddleware(this.authService, `https://${this.app.domain}`),
     );
   }
-
-  // Only sockets that passed the middleware get here
-  handleConnection(socket: AuthenticatedSocket): void {
+  // Only sockets that passed the middleware get here, so socket.data.user
+  // comes from a verified token. The rooms are chosen here, by the server;
+  // there is no handler that lets a client join or leave one.
+  async handleConnection(socket: AuthenticatedSocket): Promise<void> {
+    await socket.join([ATTACKS_ROOM, userRoom(socket.data.user.id)]);
     disconnectWhenSessionExpires(socket);
   }
 }
