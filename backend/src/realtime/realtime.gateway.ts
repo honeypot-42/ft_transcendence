@@ -1,4 +1,4 @@
-import { Inject } from '@nestjs/common';
+import { Inject, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import {
   OnGatewayConnection,
@@ -9,6 +9,7 @@ import {
 import { AuthService } from '../auth/auth.service';
 import { appConfig } from '../config/configuration';
 import { ATTACKS_ROOM, userRoom } from './realtime.rooms';
+import { UserConnections } from './user-connections';
 import {
   createWsAuthMiddleware,
   disconnectWhenSessionExpires,
@@ -36,10 +37,13 @@ export class RealtimeGateway
   @WebSocketServer()
   server!: AuthenticatedServer;
 
+  private readonly logger = new Logger(RealtimeGateway.name);
+
   constructor(
     private readonly authService: AuthService,
     @Inject(appConfig.KEY)
     private readonly app: ConfigType<typeof appConfig>,
+    private readonly connections: UserConnections,
   ) {}
 
   // Runs once, when the Socket.io server is created and before any client
@@ -49,11 +53,25 @@ export class RealtimeGateway
       createWsAuthMiddleware(this.authService, `https://${this.app.domain}`),
     );
   }
+
   // Only sockets that passed the middleware get here, so socket.data.user
   // comes from a verified token. The rooms are chosen here, by the server;
   // there is no handler that lets a client join or leave one.
   async handleConnection(socket: AuthenticatedSocket): Promise<void> {
-    await socket.join([ATTACKS_ROOM, userRoom(socket.data.user.id)]);
+    const userId = socket.data.user.id;
+
+    // Before any await: the check and the count happen in one step
+    if (!this.connections.tryAcquire(userId)) {
+      this.logger.warn(`User ${userId} has too many sockets: refused`);
+      // true: closes the connection too. The client does not reconnect on
+      // its own after a disconnect from the server.
+      socket.disconnect(true);
+      return;
+    }
+    // Registered right after counting it, so it is always released
+    socket.once('disconnect', () => this.connections.release(userId));
+
+    await socket.join([ATTACKS_ROOM, userRoom(userId)]);
     disconnectWhenSessionExpires(socket);
   }
 }
