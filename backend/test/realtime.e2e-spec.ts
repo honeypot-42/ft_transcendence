@@ -7,7 +7,7 @@ import { io } from 'socket.io-client';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
-import { WebsocketGateway } from './../src/websocket/websocket.gateway';
+import { RealtimeGateway } from './../src/realtime/realtime.gateway';
 
 // setup-env.ts sets DOMAIN=localhost
 const ORIGIN = 'https://localhost';
@@ -129,7 +129,7 @@ describe('WebSocket handshake (e2e)', () => {
         socket.on('connect_error', reject);
       });
 
-      const sockets = await app.get(WebsocketGateway).server.fetchSockets();
+      const sockets = await app.get(RealtimeGateway).server.fetchSockets();
       const mine = sockets.find((s) => s.id === socket.id);
 
       expect(mine?.data.user.id).toBe(userId);

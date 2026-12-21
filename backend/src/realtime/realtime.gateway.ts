@@ -27,7 +27,7 @@ import type {
  * legitimate browser. The client must use io({ transports: ['websocket'] }).
  */
 @WebSocketGateway({ transports: ['websocket'] })
-export class WebsocketGateway
+export class RealtimeGateway
   implements
     OnGatewayInit<AuthenticatedServer>,
     OnGatewayConnection<AuthenticatedSocket>
