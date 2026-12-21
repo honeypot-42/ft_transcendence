@@ -20,6 +20,10 @@ import type {
   AuthenticatedSocket,
 } from './ws-auth.middleware';
 
+// 16 KiB: room for a long chat message (#67) in any language, where one
+// character can take up to 4 bytes
+const MAX_MESSAGE_BYTES = 16 * 1024;
+
 /*
  * Same HTTP server and port as the REST API, default path /socket.io/
  * (the one Nginx proxies with Upgrade).
@@ -29,7 +33,10 @@ import type {
  * transport starts with one: the Origin check would refuse every
  * legitimate browser. The client must use io({ transports: ['websocket'] }).
  */
-@WebSocketGateway({ transports: ['websocket'] })
+@WebSocketGateway({
+  transports: ['websocket'],
+  maxHttpBufferSize: MAX_MESSAGE_BYTES,
+})
 export class RealtimeGateway
   implements
     OnGatewayInit<AuthenticatedServer>,
