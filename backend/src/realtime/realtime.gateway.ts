@@ -14,6 +14,7 @@ import {
   createWsAuthMiddleware,
   disconnectWhenSessionExpires,
 } from './ws-auth.middleware';
+import { limitIncomingEvents } from './ws-rate-limit';
 import type {
   AuthenticatedServer,
   AuthenticatedSocket,
@@ -70,6 +71,8 @@ export class RealtimeGateway
     }
     // Registered right after counting it, so it is always released
     socket.once('disconnect', () => this.connections.release(userId));
+    // Before the await too, so no event gets in unlimited
+    limitIncomingEvents(socket, this.logger);
 
     await socket.join([ATTACKS_ROOM, userRoom(userId)]);
     disconnectWhenSessionExpires(socket);
