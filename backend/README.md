@@ -93,8 +93,9 @@ GNU Make ≥ 3.82 (`make --version`).
 
 ```bash
 make help        # list every target
-make test        # unit + e2e tests
+make all-test    # every backend test: unit + e2e
 make ci          # everything the CI Backend job runs, in the same order
+make clean       # remove what the tests leave behind
 ```
 
 | Target | What it runs |
@@ -104,10 +105,11 @@ make ci          # everything the CI Backend job runs, in the same order
 | `make lint` | `npx eslint "{src,test}/**/*.ts" --max-warnings 0`. It never fixes files, unlike `npm run lint` |
 | `make test-unit` | `npm test` (Jest, `src/**/*.spec.ts`) |
 | `make test-e2e` | Starts a temporary PostgreSQL, runs every migration, reverts and re-applies the latest one, runs `npm run test:e2e`, then removes the database |
-| `make test` | `test-unit` and then `test-e2e` |
+| `make all-test` | `test-unit` and then `test-e2e`: every backend test |
+| `make test` | Same as `make all-test` |
 | `make build` | `npm run build` (writes `dist/`) |
 | `make ci` | `audit`, `typecheck`, `lint`, `test-unit`, `test-e2e` and `build`, stopping at the first failure |
-| `make e2e-db-down` | Removes the temporary database by hand (not needed normally) |
+| `make clean` | Removes the e2e database container and `coverage/`. Not needed after a normal run. It never touches `dist/` nor anything the Makefile did not create |
 
 How `make test-e2e` handles its database:
 
@@ -119,6 +121,8 @@ How `make test-e2e` handles its database:
 - **Always removed.** The container (`sentinel-pg-e2e`) is deleted when the run ends, also when a
   test fails or you press Ctrl+C. A leftover one from an interrupted run is removed before the next
   run starts, so every run begins with an empty database.
+- **Nothing on disk.** The data lives in memory (`tmpfs`, capped at 256 MB), not in a Docker
+  volume, so no copy of the test database is left behind when the container goes away.
 - **Port 5432 must be free.** `test/setup-env.ts` always connects to `localhost:5432`. If something
   else uses it (a local PostgreSQL, for example), the run fails with `port is already allocated`.
 

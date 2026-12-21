@@ -211,6 +211,8 @@ Closes #
 ```bash
 # Backend
 cd backend && npx eslint "{src,test}/**/*.ts" --max-warnings 0 && npm test
+# every backend test, unit and e2e (needs Docker)
+cd backend && make all-test
 # or, the whole CI Backend job including the e2e tests (needs Docker)
 cd backend && make ci
 
