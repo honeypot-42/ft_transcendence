@@ -82,8 +82,45 @@ npm run lint       # ESLint (applies automatic fixes)
 npm run test       # Unit tests with Jest
 ```
 
-`npm run test:e2e` needs a PostgreSQL on `localhost:5432` (see `test/setup-env.ts`): it runs
-in CI, where the job starts one.
+`npm run test:e2e` needs a PostgreSQL on `localhost:5432` (see `test/setup-env.ts`). In CI the
+job starts one; on your machine, use `make test-e2e` (below).
+
+### 5. Running the tests with `make`
+
+The `Makefile` in this folder runs the same checks as the **Backend** job in CI, so you can see a
+red CI before you push. Run it from `backend/` on the host, after `npm ci`. It needs Docker and
+GNU Make ≥ 3.82 (`make --version`).
+
+```bash
+make help        # list every target
+make test        # unit + e2e tests
+make ci          # everything the CI Backend job runs, in the same order
+```
+
+| Target | What it runs |
+|--------|--------------|
+| `make audit` | `npm audit --omit=dev --audit-level=high` (fails on high or critical) |
+| `make typecheck` | `npx tsc --noEmit -p tsconfig.json` |
+| `make lint` | `npx eslint "{src,test}/**/*.ts" --max-warnings 0`. It never fixes files, unlike `npm run lint` |
+| `make test-unit` | `npm test` (Jest, `src/**/*.spec.ts`) |
+| `make test-e2e` | Starts a temporary PostgreSQL, runs every migration, reverts and re-applies the latest one, runs `npm run test:e2e`, then removes the database |
+| `make test` | `test-unit` and then `test-e2e` |
+| `make build` | `npm run build` (writes `dist/`) |
+| `make ci` | `audit`, `typecheck`, `lint`, `test-unit`, `test-e2e` and `build`, stopping at the first failure |
+| `make e2e-db-down` | Removes the temporary database by hand (not needed normally) |
+
+How `make test-e2e` handles its database:
+
+- **Same image as CI.** PostgreSQL is pinned by digest (`postgres@sha256:…`), the same one as the
+  `postgres` service in `.github/workflows/ci.yml`. If you change one, change the other: Dependabot
+  updates neither.
+- **Only reachable from your machine.** The database has no password (`trust`, like in CI), so its
+  port is published on `127.0.0.1:5432` only, never on every interface.
+- **Always removed.** The container (`sentinel-pg-e2e`) is deleted when the run ends, also when a
+  test fails or you press Ctrl+C. A leftover one from an interrupted run is removed before the next
+  run starts, so every run begins with an empty database.
+- **Port 5432 must be free.** `test/setup-env.ts` always connects to `localhost:5432`. If something
+  else uses it (a local PostgreSQL, for example), the run fails with `port is already allocated`.
 
 ---
 
