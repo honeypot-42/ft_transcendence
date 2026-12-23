@@ -39,7 +39,7 @@ cannot reach them from your machine. How the image works: [`DOCKER.md`](DOCKER.m
 
 - Docker with Compose
 - A `.env` file at the **repository root** (see [Environment variables](#environment-variables))
-- Optional, for your editor, lint and unit tests on the host: Node.js 22 (≥ 22.13) and
+- Optional, for your editor, lint and unit tests on the host: Node.js 24 and
   `cd backend && npm ci`
 
 ### 2. Start in development mode (with hot reload)
