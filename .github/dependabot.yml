@@ -8,6 +8,10 @@
 #
 # Minor and patch updates are grouped into one PR per entry to keep the number
 # of PRs low. Major updates may break things, so each one gets its own PR.
+#
+# The "ignore" rules stop the majors of the agreed stack. Those are upgraded by
+# hand, in their own issue: related packages have to move together, and that PR
+# also removes or raises the rule here. Alerts are not affected by "ignore".
 version: 2
 
 updates:
@@ -20,6 +24,17 @@ updates:
       time: '06:00'
       timezone: Europe/Madrid
     open-pull-requests-limit: 5
+    ignore:
+      # NestJS 11 is the agreed version, and its packages depend on each other:
+      # upgrading them one by one breaks the build.
+      - dependency-name: "@nestjs/*"
+        update-types: ["version-update:semver-major"]
+      # The compiler must be a version that NestJS and ts-jest support.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Types must match the Node version we run (24).
+      - dependency-name: "@types/node"
+        versions: [">=25"]
     groups:
       minor-patch:
         update-types: [minor, patch]
@@ -37,6 +52,27 @@ updates:
       time: '06:00'
       timezone: Europe/Madrid
     open-pull-requests-limit: 5
+    ignore:
+      # React 18 is the agreed version. React, React DOM and their types must
+      # share the same major.
+      - dependency-name: react
+        update-types: ["version-update:semver-major"]
+      - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      # The compiler must be a version that typescript-eslint supports.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Tailwind 4 changes how it is configured: the migration is issue #180,
+      # which removes this rule.
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]
+      # Types must match the Node version we run (24).
+      - dependency-name: "@types/node"
+        versions: [">=25"]
     groups:
       minor-patch:
         update-types: [minor, patch]
@@ -67,6 +103,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /backend
+      - /frontend
       - /nginx
       - /simulator
     target-branch: develop
@@ -76,6 +113,15 @@ updates:
       time: '06:00'
       timezone: Europe/Madrid
     open-pull-requests-limit: 5
+    ignore:
+      # Node 24 (LTS) everywhere: CI, both Dockerfiles and @types/node.
+      - dependency-name: node
+        versions: [">=25"]
+      # 1.31 is the mainline branch; we stay on stable (even minor numbers).
+      # One string on purpose: two list items would be two separate rules, and
+      # "<1.32" alone would also ignore the version we use.
+      - dependency-name: nginx
+        versions: [">=1.31, <1.32"]
     groups:
       minor-patch:
         update-types: [minor, patch]
