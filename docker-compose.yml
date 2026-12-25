@@ -19,6 +19,15 @@
 
 name: sentinel
 
+# ─── Hardening shared by every service ───────────────────────────────────────
+# No core dumps: a crashing process would write its whole memory, secrets
+# included, to a core.<PID> file (through a bind mount, inside the repo).
+# Every service uses it as `ulimits: *no-core-dumps`. If a service needs more
+# ulimits, merge them so core stays at 0:
+#   ulimits: { <<: *no-core-dumps, nofile: 65536 }
+x-no-core-dumps: &no-core-dumps
+  core: 0
+
 # ─── Networks ────────────────────────────────────────────────────────────────
 # Each service joins only the networks it needs.
 networks:
@@ -33,7 +42,8 @@ volumes:
   elasticsearch_data:
   logstash_data:    # sincedb: how far Logstash has read each log file
   honeypot_logs:    # simulator writes, logstash reads (read-only)
-  cowrie_logs:      # cowrie writes; wired to Logstash in issue #33
+  cowrie_logs:      # cowrie writes, logstash reads (read-only). Kept apart from
+                    # honeypot_logs: both write cowrie.json and would overwrite each other
   nginx_certs:      # self-signed certificate, generated on first start
 
 # ─── Services ────────────────────────────────────────────────────────────────
@@ -49,6 +59,7 @@ services:
       context: ./nginx
       dockerfile: Dockerfile
     restart: unless-stopped
+    ulimits: *no-core-dumps
     ports:
       - "443:443"
       - "80:80"      # only redirects to HTTPS
@@ -61,6 +72,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      frontend:
+        condition: service_healthy
     deploy:
       resources:
         limits:
@@ -70,6 +83,27 @@ services:
   # Frontend — production build served as static files. Owner: P1
   # Added when frontend/Dockerfile exists (issue #44).
   # ---------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ulimits: *no-core-dumps
+    expose:
+      - "3000"
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 128m
 
   # ---------------------------------------------------------------------------
   # Backend — NestJS, `prod` image (compiled code, no devDependencies). Owner: P2
@@ -81,12 +115,15 @@ services:
       dockerfile: Dockerfile
       target: prod
     restart: unless-stopped
+    ulimits: *no-core-dumps
     expose:
       - "3001"
     environment:
       # production: the config schema requires an Elasticsearch password of 32+ characters
       - NODE_ENV=production
       - PORT=3001
+      # Same value Nginx uses: the WebSocket handshake checks Origin against it
+      - DOMAIN=${DOMAIN:-localhost}
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}
@@ -129,6 +166,7 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - POSTGRES_USER=${POSTGRES_USER}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -156,6 +194,7 @@ services:
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - discovery.type=single-node
       - cluster.name=sentinel
@@ -190,6 +229,7 @@ services:
   elk-setup:
     image: curlimages/curl:8.10.1
     restart: "no"
+    ulimits: *no-core-dumps
     entrypoint: ["/bin/sh", "/setup/setup.sh"]
     environment:
       - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
@@ -213,6 +253,7 @@ services:
   logstash:
     image: docker.elastic.co/logstash/logstash:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       - LS_JAVA_OPTS=-Xms256m -Xmx512m
       - LOGSTASH_ES_USER=${LOGSTASH_ES_USER}
@@ -223,7 +264,8 @@ services:
       - ./elk/logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
       - ./elk/logstash/mappings:/usr/share/logstash/mappings:ro
-      - honeypot_logs:/var/log/honeypot:ro
+      - honeypot_logs:/var/log/honeypot:ro   # simulator
+      - cowrie_logs:/var/log/cowrie:ro       # real Cowrie
       - logstash_data:/usr/share/logstash/data
     networks:
       - data_net
@@ -249,6 +291,7 @@ services:
   kibana:
     image: docker.elastic.co/kibana/kibana:8.19.26
     restart: unless-stopped
+    ulimits: *no-core-dumps
     environment:
       # Served under /kibana by Nginx. rewriteBasePath: Kibana strips the prefix
       # itself, so Nginx forwards the path unchanged.
@@ -284,19 +327,29 @@ services:
 
   # ---------------------------------------------------------------------------
   # Cowrie — SSH/Telnet honeypot. Owner: P2
-  # Minimal and isolated here; full hardening and Logstash wiring in issue #33.
+  # Containment (see honeypots/cowrie/README.md): own network, no capabilities,
+  # read-only root filesystem, limits. Its only channel to the rest of the
+  # system is its log file, which Logstash mounts read-only.
   # Image pinned to a version: `latest` could change between evaluations.
   # ---------------------------------------------------------------------------
   cowrie:
     image: cowrie/cowrie:3.1.12
     restart: unless-stopped
+    ulimits: *no-core-dumps
     ports:
       - "2222:2222"   # SSH
       - "2323:2223"   # Telnet (2223 inside the container)
-    environment:
-      - COWRIE_TELNET_ENABLED=yes
     volumes:
+      # Overrides of the image defaults: fake hostname, SSH forwarding off, Telnet on
+      - ./honeypots/cowrie/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - cowrie_logs:/cowrie/cowrie-git/var/log/cowrie
+    tmpfs:
+      # Attacker downloads live in RAM, never on the host disk, and are gone on
+      # restart (only their SHA-256 reaches the SIEM). 32m = a few files at the
+      # 10 MB cap of cowrie.cfg. noexec: nothing stored here can be run. Owned by
+      # the image user (999): without capabilities it could not write otherwise.
+      # A tmpfs counts against the memory limit below.
+      - /cowrie/cowrie-git/var/lib/cowrie/downloads:size=32m,mode=0700,uid=999,gid=999,noexec,nosuid,nodev
     networks:
       - honeypot_net
     read_only: true
@@ -326,6 +379,7 @@ services:
       context: ./simulator
       dockerfile: Dockerfile
     restart: unless-stopped
+    ulimits: *no-core-dumps
     network_mode: none
     read_only: true
     environment:
