@@ -9,8 +9,8 @@ Logstash loads every `.conf` file in `pipeline/` in lexicographical order and ru
 | File | Stage | Responsibility |
 | --- | --- | --- |
 | `pipeline/10-input-honeypot.conf` | Input | Tails `/var/log/honeypot/cowrie.json*` (simulator) and `/var/log/cowrie/cowrie.json*` (real Cowrie) (`codec => json`, `tags => ["honeypot"]`) with inode-backed `sincedb`. |
-| `pipeline/20-filter-cowrie.conf` | Filter | Drops Cowrie's own healthcheck events (`src_ip` `127.0.0.1`), parses `@timestamp`, renames Cowrie fields to ECS, builds deterministic SHA-256 `event.id`, runs `geoip` (`ecs_compatibility => v8`), and removes unused fields and `[event][original]`. |
-| `pipeline/30-filter-mitre.conf` | Filter | Maps `event.action` to `threat.technique.id` and `severity` using `mappings/mitre.yml` and `mappings/severity.yml`. |
+| `pipeline/20-filter-cowrie.conf` | Filter | Drops Cowrie's own healthcheck events (`src_ip` `127.0.0.1`), parses `@timestamp`, renames Cowrie fields to ECS, builds deterministic SHA-256 `event.id`, runs `geoip` (`ecs_compatibility => v8`), and removes `[event][original]` and fields not mapped in `template-honeypot.json`. |
+| `pipeline/30-filter-mitre.conf` | Filter | Chains rule-based `translate` lookups across `mappings/*.yml` to populate `threat.technique.{id,name}`, `threat.tactic.{id,name}`, `attack_type`, and `severity` (see [docs/architecture.md](../../docs/architecture.md)). |
 | `pipeline/90-output.conf` | Output | Sends `honeypot`-tagged events to the `logs-honeypot-default` data stream (`logs-honeypot` template). |
 
 > **Ordering matters:** `20-filter-cowrie.conf` renames `eventid` to `[event][action]` before `30-filter-mitre.conf` looks it up, and `fingerprint` hashes `timestamp` before `mutate { remove_field }` drops it.
@@ -43,7 +43,7 @@ Start Elasticsearch, bootstrap setup, Logstash, and the Cowrie simulator:
 docker compose -f docker-compose.dev.yml up -d elasticsearch elk-setup logstash simulator
 ```
 
-Verify that events land in `logs-honeypot-default` with `@timestamp`, SHA-256 `event.id`, `source.geo.location`, `threat.technique.id`, `severity`, and none of the dropped fields (`version`, `duration`, `event.original`):
+Verify that events land in `logs-honeypot-default` with `@timestamp`, SHA-256 `event.id`, `source.geo.location`, `threat.technique.{id,name}`, `threat.tactic.{id,name}`, `attack_type`, `severity`, and none of the dropped fields (`version`, `duration`, `event.original`). Ensure `cowrie.session.file_download` events carry `severity: "critical"` and `attack_type: "malware_drop"`:
 
 ```bash
 docker compose -f docker-compose.dev.yml exec elasticsearch sh -c \
