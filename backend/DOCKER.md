@@ -23,20 +23,20 @@ unless it is copied explicitly with `COPY --from=<stage>`. The `--target` flag (
 are only scaffolding and are thrown away.
 
 ```
-node:22-alpine
+node:24-alpine
    └── base  (WORKDIR /app)
         ├── dev    deps + devDeps, no source code     ← docker-compose.dev.yml
         └── build  deps + devDeps + src → dist/
                       │
                       │  COPY --from=build /app/dist  (the only thing that crosses)
                       ▼
-node:22-alpine
+node:24-alpine
    └── prod   production deps + dist/, runs as `node`
 ```
 
 | Stage | Used for | Contains |
 |-------|----------|----------|
-| `base` | Shared start of `dev` and `build` | Node 22 on Alpine, `WORKDIR /app` |
+| `base` | Shared start of `dev` and `build` | Node 24 on Alpine, `WORKDIR /app` |
 | `dev` | Local development with hot reload | All dependencies. The source code is **not** copied: compose mounts it |
 | `build` | Compiling TypeScript | All dependencies + source code → `dist/` |
 | `prod` | Evaluation / final image | `dist/`, production dependencies, `package*.json`. No `src/`, no compiler |
@@ -105,9 +105,9 @@ docker compose -f docker-compose.dev.yml --env-file .env.example config -q
 
 | Decision | Why |
 |----------|-----|
-| `node:22-alpine` | Small base image. Node 22 meets what the code needs: `typeorm` 1.x asks for `^22.13` |
+| `node:24-alpine` | Small base image. Node 24 is LTS and the same major version as CI, `@types/node` and the frontend, so the tests run on what production runs |
 | `base` stage | The Node version is written once for `dev` and `build` |
-| `prod` starts again `FROM node:22-alpine` | Makes it explicit that `prod` inherits nothing from the build stages |
+| `prod` starts again `FROM node:24-alpine` | Makes it explicit that `prod` inherits nothing from the build stages |
 | `package*.json` copied **before** `npm ci`, source code after | Layer cache: `npm ci` only runs again when the dependencies change, not on every code change |
 | `npm ci`, never `npm install` | Installs exactly what `package-lock.json` says, the same lockfile `npm audit` checks |
 | `--omit=dev --omit=optional` in `prod` | See [Why `--omit=optional`](#why---omitoptional) |
@@ -169,7 +169,7 @@ CI fails from `warning` up (`--failure-threshold warning`); `info` does not fail
 | Message | Where | Status | Explanation |
 |---------|-------|--------|-------------|
 | `npm warn using --force Recommended protections disabled.` | `prod` | Accepted | Printed by `npm cache clean --force`: npm refuses to clean the cache without `--force`. It only affects that command |
-| `npm notice New major version of npm available! 10.9.9 -> 12.x` | every `npm` run | Accepted | Update notifier, informative only. Do **not** upgrade npm in the image: 10.9.9 ships with `node:22-alpine`. Can be silenced with `ENV NPM_CONFIG_UPDATE_NOTIFIER=false` |
+| `npm notice New major version of npm available! 11.x -> 12.x` | every `npm` run | Accepted | Update notifier, informative only. Do **not** upgrade npm in the image: npm 11 ships with `node:24-alpine`. Can be silenced with `ENV NPM_CONFIG_UPDATE_NOTIFIER=false` |
 | `19 moderate severity vulnerabilities` | `dev`, `build` | Accepted | These stages install the devDependencies. The `prod` image is the one that matters, and `npm audit --omit=dev` there gives `found 0 vulnerabilities` |
 | `npm warn deprecated glob@10.5.0` | `dev`, `build` | Accepted | Comes from a dev tool, not present in `prod` |
 | `DEPRECATED: The legacy builder is deprecated` | `docker build` | Local only | Without BuildKit (`buildx`), Docker builds every stage up to the target in order, so `--target prod` also builds `dev`. BuildKit builds only the stages the target needs. Install the `docker-buildx-plugin` package to use it |
