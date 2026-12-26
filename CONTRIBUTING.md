@@ -211,6 +211,10 @@ Closes #
 ```bash
 # Backend
 cd backend && npx eslint "{src,test}/**/*.ts" --max-warnings 0 && npm test
+# every backend test, unit and e2e (needs Docker)
+cd backend && make all-test
+# or, the whole CI Backend job including the e2e tests (needs Docker)
+cd backend && make ci
 
 # Frontend
 cd frontend && npx eslint . --max-warnings 0 && npm test
@@ -249,8 +253,10 @@ npm audit --omit=dev --audit-level=high
 npx tsc --noEmit -p tsconfig.json
 npx eslint "{src,test}/**/*.ts" --max-warnings 0   # not `npm run lint`: it uses --fix
 npm test
-npm run test:e2e
+npm run test:e2e   # needs a PostgreSQL on localhost:5432: `make test-e2e` starts one
 npm run build
+# Every backend step after `npm ci`, in this order: `make ci`
+# (targets in backend/README.md, "Running the tests with make")
 
 # Frontend
 cd frontend

@@ -14,7 +14,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { AttacksModule } from './attacks/attacks.module';
-import { WebsocketModule } from './websocket/websocket.module';
+import { RealtimeModule } from './realtime/realtime.module';
 import { ElasticsearchModule } from './elasticsearch/elasticsearch.module';
 import { HealthModule } from './health/health.module';
 import { configSchema } from './config/config.schema';
@@ -42,7 +42,7 @@ import { configSchema } from './config/config.schema';
     AuthModule,
     UsersModule,
     AttacksModule,
-    WebsocketModule,
+    RealtimeModule,
     ElasticsearchModule,
     HealthModule,
   ],

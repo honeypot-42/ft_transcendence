@@ -82,8 +82,49 @@ npm run lint       # ESLint (applies automatic fixes)
 npm run test       # Unit tests with Jest
 ```
 
-`npm run test:e2e` needs a PostgreSQL on `localhost:5432` (see `test/setup-env.ts`): it runs
-in CI, where the job starts one.
+`npm run test:e2e` needs a PostgreSQL on `localhost:5432` (see `test/setup-env.ts`). In CI the
+job starts one; on your machine, use `make test-e2e` (below).
+
+### 5. Running the tests with `make`
+
+The `Makefile` in this folder runs the same checks as the **Backend** job in CI, so you can see a
+red CI before you push. Run it from `backend/` on the host, after `npm ci`. It needs Docker and
+GNU Make ≥ 3.82 (`make --version`).
+
+```bash
+make help        # list every target
+make all-test    # every backend test: unit + e2e
+make ci          # everything the CI Backend job runs, in the same order
+make clean       # remove what the tests leave behind
+```
+
+| Target | What it runs |
+|--------|--------------|
+| `make audit` | `npm audit --omit=dev --audit-level=high` (fails on high or critical) |
+| `make typecheck` | `npx tsc --noEmit -p tsconfig.json` |
+| `make lint` | `npx eslint "{src,test}/**/*.ts" --max-warnings 0`. It never fixes files, unlike `npm run lint` |
+| `make test-unit` | `npm test` (Jest, `src/**/*.spec.ts`) |
+| `make test-e2e` | Starts a temporary PostgreSQL, runs every migration, reverts and re-applies the latest one, runs `npm run test:e2e`, then removes the database |
+| `make all-test` | `test-unit` and then `test-e2e`: every backend test |
+| `make test` | Same as `make all-test` |
+| `make build` | `npm run build` (writes `dist/`) |
+| `make ci` | `audit`, `typecheck`, `lint`, `test-unit`, `test-e2e` and `build`, stopping at the first failure |
+| `make clean` | Removes the e2e database container and `coverage/`. Not needed after a normal run. It never touches `dist/` nor anything the Makefile did not create |
+
+How `make test-e2e` handles its database:
+
+- **Same image as CI.** PostgreSQL is pinned by digest (`postgres@sha256:…`), the same one as the
+  `postgres` service in `.github/workflows/ci.yml`. If you change one, change the other: Dependabot
+  updates neither.
+- **Only reachable from your machine.** The database has no password (`trust`, like in CI), so its
+  port is published on `127.0.0.1:5432` only, never on every interface.
+- **Always removed.** The container (`sentinel-pg-e2e`) is deleted when the run ends, also when a
+  test fails or you press Ctrl+C. A leftover one from an interrupted run is removed before the next
+  run starts, so every run begins with an empty database.
+- **Nothing on disk.** The data lives in memory (`tmpfs`, capped at 256 MB), not in a Docker
+  volume, so no copy of the test database is left behind when the container goes away.
+- **Port 5432 must be free.** `test/setup-env.ts` always connects to `localhost:5432`. If something
+  else uses it (a local PostgreSQL, for example), the run fails with `port is already allocated`.
 
 ---
 
@@ -110,9 +151,11 @@ backend/
 │   │   ├── attacks.controller.ts  # Routes: GET /attacks, POST /attacks/search
 │   │   └── attacks.service.ts     # Logic: Elasticsearch queries
 │   │
-│   ├── websocket/                 # [P2] Real-time communication
-│   │   ├── websocket.module.ts
-│   │   └── websocket.gateway.ts   # Socket.io gateway (registered once the handshake is authenticated)
+│   ├── realtime/                  # [P2] Real-time communication (Socket.io)
+│   │   ├── realtime.module.ts
+│   │   ├── realtime.gateway.ts    # Socket.io gateway: every connection passes the handshake check first
+│   │   ├── ws-auth.middleware.ts  # Handshake check: exact Origin + access_token cookie (JWT)
+│   │   └── ws-auth.middleware.spec.ts
 │   │
 │   └── elasticsearch/             # [P2] Elasticsearch connection
 │       ├── elasticsearch.module.ts
@@ -210,7 +253,7 @@ these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 | `auth/` | P5 | Empty stub | S2 (register/login endpoints) |
 | `users/` | P5 | Empty stub | S3 (user CRUD) |
 | `attacks/` | P2 | Empty stub | S4–S6 (ES queries) |
-| `websocket/` | P2 | Gateway skeleton, not registered | S3 (authenticated Socket.io gateway) |
+| `realtime/` (was `websocket/`) | P2 | Gateway skeleton, not registered | S3 (authenticated Socket.io gateway), S4 (rooms and `RealtimeService`, #26) |
 | `elasticsearch/` | P2 | Empty stub | S4 (queries) |
 
 ---
