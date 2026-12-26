@@ -23,7 +23,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ username, email, password }),
     });
-    await login(email, password);
   };
 
   const logout = async () => {
