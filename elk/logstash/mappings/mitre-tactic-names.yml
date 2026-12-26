@@ -1,0 +1,8 @@
+# MITRE ATT&CK tactic ID -> official tactic name
+"TA0001": "Initial Access"
+"TA0002": "Execution"
+"TA0006": "Credential Access"
+"TA0007": "Discovery"
+"TA0011": "Command and Control"
+"TA0043": "Reconnaissance"
+"none": "None"
