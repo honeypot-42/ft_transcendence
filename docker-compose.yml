@@ -81,7 +81,6 @@ services:
 
   # ---------------------------------------------------------------------------
   # Frontend — production build served as static files. Owner: P1
-  # Added when frontend/Dockerfile exists (issue #44).
   # ---------------------------------------------------------------------------
   frontend:
     build:
