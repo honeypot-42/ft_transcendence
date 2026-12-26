@@ -10,11 +10,12 @@ export class ApiError extends Error {
 }
 
 function send(path: string, init: RequestInit): Promise<Response> {
-  return fetch(API_URL + path, {
-    ...init,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-  });
+  const headers = new Headers(init.headers);
+  // Only JSON texts: for a file, the browser sets its own Content-Type
+  if (typeof init.body === 'string' && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return fetch(API_URL + path, { ...init, credentials: 'include', headers });
 }
 
 let refreshing: Promise<boolean> | null = null;
