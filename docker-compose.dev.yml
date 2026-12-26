@@ -63,6 +63,8 @@ services:
       - DOMAIN=${DOMAIN:-localhost}
     volumes:
       - nginx_certs:/etc/nginx/ssl
+      # Development CSP: also allows the inline script of the Vite dev server
+      - ./nginx/dev/csp.inc:/etc/nginx/conf.d/csp.inc:ro
     networks:
       - edge_net
     depends_on:
@@ -95,6 +97,8 @@ services:
       # Same origin as the page: relative paths, never http://localhost:3001
       - VITE_API_URL=/api/v1
       - VITE_WS_PATH=/socket.io
+      # The browser reaches the HMR WebSocket through Nginx (wss, port 443)
+      - HMR_CLIENT_PORT=443
     networks:
       - edge_net
     deploy:
