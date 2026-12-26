@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 
@@ -42,5 +43,37 @@ export class UsersService {
 
   async setRefreshTokenHash(id: string, hash: string | null): Promise<void> {
     await this.usersRepository.update(id, { refreshTokenHash: hash });
+  }
+
+  // undefined leaves a column as it is, null empties it
+  async updateProfile(
+    user: User,
+    changes: {
+      displayName?: string | null;
+      bio?: string | null;
+      email?: string;
+    },
+    currentPassword?: string | null,
+  ): Promise<User> {
+    // The email is the login: an open session is not enough to change it
+    if (changes.email !== undefined && changes.email !== user.email) {
+      await this.checkPassword(user.id, currentPassword);
+    }
+    await this.usersRepository.update(user.id, changes);
+    return this.usersRepository.findOneByOrFail({ id: user.id });
+  }
+
+  private async checkPassword(
+    id: string,
+    password?: string | null,
+  ): Promise<void> {
+    const { passwordHash } = await this.usersRepository.findOneOrFail({
+      where: { id },
+      select: { id: true, passwordHash: true },
+    });
+    if (!password || !(await bcrypt.compare(password, passwordHash))) {
+      // Not 401: the frontend would take it as an expired session
+      throw new ForbiddenException('current_password is missing or wrong');
+    }
   }
 }
