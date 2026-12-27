@@ -38,6 +38,10 @@ describe('Users (e2e)', () => {
 
   const getMe = (cookie: string) =>
     request(app.getHttpServer()).get(ME).set('Cookie', cookie);
+  const getUser = (cookie: string, username: string) =>
+    request(app.getHttpServer())
+      .get(`/api/v1/users/${username}`)
+      .set('Cookie', cookie);
   const patchMe = (cookie: string, body: object) =>
     request(app.getHttpServer()).patch(ME).set('Cookie', cookie).send(body);
 
@@ -211,6 +215,59 @@ describe('Users (e2e)', () => {
 
       const res = await getMe(cookie).expect(200);
       expect(res.body).toMatchObject({ display_name: 'Ana', bio: 'Hi' });
+    });
+  });
+
+  describe('GET /users/:username', () => {
+    it('returns 401 without a cookie', async () => {
+      const { username } = await signUp();
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/users/${username}`)
+        .expect(401);
+    });
+
+    // toEqual checks the exact fields: the email must never be here
+    it('returns only the public data of another user', async () => {
+      const other = await signUp();
+      await patchMe(other.cookie, { display_name: 'Luis' }).expect(200);
+      const { cookie } = await signUp();
+
+      const res = await getUser(cookie, other.username).expect(200);
+
+      expect(res.body).toEqual({
+        username: other.username,
+        role: 'viewer',
+        display_name: 'Luis',
+        bio: null,
+        avatar_url: null,
+        created_at: expect.any(String) as string,
+      });
+    });
+
+    it('finds the user in uppercase too', async () => {
+      const { cookie, username } = await signUp();
+
+      const res = await getUser(cookie, username.toUpperCase()).expect(200);
+
+      expect(res.body).toMatchObject({ username });
+    });
+
+    it('returns 404 if the user does not exist', async () => {
+      const { cookie } = await signUp();
+
+      await getUser(cookie, 'nobody-has-this-name').expect(404);
+    });
+
+    it.each([
+      ['a short username', 'ab'],
+      ['a long username', 'a'.repeat(51)],
+      ['a dot', 'ana.garcia'],
+      ['a null byte', 'ana%00'],
+    ])('returns 400 with %s', async (_name, username) => {
+      const { cookie } = await signUp();
+
+      await getUser(cookie, username).expect(400);
     });
   });
 });
