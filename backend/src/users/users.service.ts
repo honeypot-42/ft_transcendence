@@ -1,7 +1,12 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { isUniqueViolation } from '../database/is-unique-violation';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -59,7 +64,14 @@ export class UsersService {
     if (changes.email !== undefined && changes.email !== user.email) {
       await this.checkPassword(user.id, currentPassword);
     }
-    await this.usersRepository.update(user.id, changes);
+    try {
+      await this.usersRepository.update(user.id, changes);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Email already in use');
+      }
+      throw error;
+    }
     return this.usersRepository.findOneByOrFail({ id: user.id });
   }
 
