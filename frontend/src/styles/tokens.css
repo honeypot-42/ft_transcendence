@@ -1,4 +1,6 @@
-:root {
+/* Tailwind v4 theme: each token is defined once and generates its utility class
+   (--color-surface -> bg-surface, --spacing-page -> p-page). */
+@theme {
   /* ==========================================================================
      1. COLOR PALETTE — DARK THEME (SENTINEL)
      ========================================================================== */
@@ -11,13 +13,13 @@
   --color-border: #263248;
 
   /* Text Hierarchy */
-  --color-text-primary: #f1f5f9;
-  --color-text-secondary: #94a3b8;
-  --color-text-muted: #64748b;
+  --color-primary: #f1f5f9;
+  --color-secondary: #94a3b8;
+  --color-muted: #64748b;
 
   /* Brand & Interactive Accents */
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
+  --color-brand: #3b82f6;
+  --color-brand-hover: #2563eb;
   --color-accent: #06b6d4;
   --color-accent-subtle: rgba(6, 182, 212, 0.14);
 
@@ -43,15 +45,15 @@
   --spacing-page: 1.5rem;
   --spacing-section: 1.25rem;
   --spacing-card: 1rem;
-  --sidebar-width-expanded: 15rem; /* 240px */
-  --sidebar-width-collapsed: 4.5rem; /* 72px */
-  --footer-height: 3rem; /* 48px */
+  --spacing-sidebar-expanded: 15rem; /* 240px */
+  --spacing-sidebar-collapsed: 4.5rem; /* 72px */
+  --spacing-footer: 3rem; /* 48px */
 
   /* ==========================================================================
      4. SHADOWS & ELEVATION
      ========================================================================== */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
-  --shadow-md: 0 4px 12px -1px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.75);
+  --shadow-token-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+  --shadow-token-md: 0 4px 12px -1px rgba(0, 0, 0, 0.6);
+  --shadow-token-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.75);
   --shadow-accent-glow: 0 0 16px rgba(6, 182, 212, 0.25);
 }

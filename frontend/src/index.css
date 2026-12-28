@@ -1,8 +1,5 @@
 @import './styles/tokens.css';
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
 @layer base {
   html {
@@ -11,9 +8,13 @@
 
   body {
     background-color: var(--color-surface);
-    color: var(--color-text-primary);
+    color: var(--color-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
   }
 }
