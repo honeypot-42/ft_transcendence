@@ -30,7 +30,7 @@
     "@nestjs/jwt": "^11.0.2",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
-    "@nestjs/platform-socket.io": "^11.2.9",
+    "@nestjs/platform-socket.io": "^12.7.6",
     "@nestjs/typeorm": "^11.0.3",
     "@nestjs/websockets": "^11.2.9",
     "bcrypt": "^6.0.0",
