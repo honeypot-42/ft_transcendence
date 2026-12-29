@@ -1,4 +1,4 @@
-FROM python:3.12-alpine
+FROM python:3.15-alpine
 
 # Non-root user. Alpine has no useradd, so the user is created with the
 # busybox commands. The log directory is created and owned by this user in
