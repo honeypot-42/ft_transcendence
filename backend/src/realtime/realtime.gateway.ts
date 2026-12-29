@@ -24,6 +24,9 @@ import type {
 // character can take up to 4 bytes
 const MAX_MESSAGE_BYTES = 16 * 1024;
 
+// Message the client gets in connect_error when the user has no room left
+export const TOO_MANY_CONNECTIONS = 'Too many connections';
+
 /*
  * Same HTTP server and port as the REST API, default path /socket.io/
  * (the one Nginx proxies with Upgrade).
@@ -63,6 +66,17 @@ export class RealtimeGateway
     server.use(
       createWsAuthMiddleware(this.authService, `https://${this.app.domain}`),
     );
+    // After the auth middleware, so socket.data.user is already set. A full
+    // user is refused here, in the handshake: the client gets connect_error
+    // with this message and does not retry, unlike a disconnect from
+    // handleConnection, which the client answers with refresh + reconnect.
+    server.use((socket, next) => {
+      if (this.connections.isFull(socket.data.user.id)) {
+        next(new Error(TOO_MANY_CONNECTIONS));
+        return;
+      }
+      next();
+    });
   }
 
   // Only sockets that passed the middleware get here, so socket.data.user
@@ -71,11 +85,12 @@ export class RealtimeGateway
   async handleConnection(socket: AuthenticatedSocket): Promise<void> {
     const userId = socket.data.user.id;
 
-    // Before any await: the check and the count happen in one step
+    // Before any await: the check and the count happen in one step. The
+    // handshake already refused a full user; this only catches two sockets
+    // that passed that check at the same time for the last place.
     if (!this.connections.tryAcquire(userId)) {
       this.logger.warn(`User ${userId} has too many sockets: refused`);
-      // true: closes the connection too. The client does not reconnect on
-      // its own after a disconnect from the server.
+      // true: closes the connection too
       socket.disconnect(true);
       return;
     }

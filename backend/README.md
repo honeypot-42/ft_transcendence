@@ -153,9 +153,14 @@ backend/
 │   │
 │   ├── realtime/                  # [P2] Real-time communication (Socket.io)
 │   │   ├── realtime.module.ts
-│   │   ├── realtime.gateway.ts    # Socket.io gateway: every connection passes the handshake check first
+│   │   ├── realtime.gateway.ts    # Socket.io gateway: handshake checks, then the server joins each socket to its rooms
+│   │   ├── realtime.service.ts    # The only way other modules emit: to everyone, to one user or to one room
+│   │   ├── realtime.rooms.ts      # Room names, built in one place: attacks and user:<id>
+│   │   ├── realtime.events.ts     # Typed events (copied from shared/: the backend image cannot see it)
 │   │   ├── ws-auth.middleware.ts  # Handshake check: exact Origin + access_token cookie (JWT)
-│   │   └── ws-auth.middleware.spec.ts
+│   │   ├── user-connections.ts    # At most 5 open sockets per user
+│   │   ├── ws-rate-limit.ts       # Token bucket per socket: burst of 20 events, 10/s on average
+│   │   └── *.spec.ts              # Unit tests, next to each file
 │   │
 │   └── elasticsearch/             # [P2] Elasticsearch connection
 │       ├── elasticsearch.module.ts
@@ -253,7 +258,7 @@ these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 | `auth/` | P5 | Empty stub | S2 (register/login endpoints) |
 | `users/` | P5 | Empty stub | S3 (user CRUD) |
 | `attacks/` | P2 | Empty stub | S4–S6 (ES queries) |
-| `realtime/` (was `websocket/`) | P2 | Gateway skeleton, not registered | S3 (authenticated Socket.io gateway), S4 (rooms and `RealtimeService`, #26) |
+| `realtime/` (was `websocket/`) | P2 | Gateway skeleton, not registered (registered since S3; rooms, `RealtimeService` and connection limits since S4) | S3 (authenticated Socket.io gateway), S4 (rooms and `RealtimeService`, #26) |
 | `elasticsearch/` | P2 | Empty stub | S4 (queries) |
 
 ---

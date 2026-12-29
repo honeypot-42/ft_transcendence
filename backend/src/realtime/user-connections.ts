@@ -24,6 +24,13 @@ export class UserConnections {
     return true;
   }
 
+  // Only looks, never counts: used in the handshake, before the socket
+  // exists. tryAcquire still has the last word when two sockets arrive at
+  // the same time.
+  isFull(userId: string): boolean {
+    return (this.counts.get(userId) ?? 0) >= MAX_SOCKETS_PER_USER;
+  }
+
   // Only for a socket whose tryAcquire returned true
   release(userId: string): void {
     const open = this.counts.get(userId) ?? 0;

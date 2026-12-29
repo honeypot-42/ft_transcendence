@@ -11,7 +11,10 @@ import type {
   AttackEvent,
   NotificationPayload,
 } from './../src/realtime/realtime.events';
-import { RealtimeGateway } from './../src/realtime/realtime.gateway';
+import {
+  RealtimeGateway,
+  TOO_MANY_CONNECTIONS,
+} from './../src/realtime/realtime.gateway';
 import { RealtimeService } from './../src/realtime/realtime.service';
 import { MAX_SOCKETS_PER_USER } from './../src/realtime/user-connections';
 import { MAX_EVENT_BURST } from './../src/realtime/ws-rate-limit';
@@ -216,9 +219,7 @@ describe('Realtime rooms and limits (e2e)', () => {
       await connect(ana);
     }
 
-    const extra = socketFor(ana);
-
-    await expect(disconnectReason(extra)).resolves.toBe('io server disconnect');
+    await expect(connect(ana)).rejects.toThrow(TOO_MANY_CONNECTIONS);
   });
 
   it('a closed socket frees its place', async () => {
@@ -231,9 +232,8 @@ describe('Realtime rooms and limits (e2e)', () => {
     sockets[0].close();
     // The server sees the close a moment later
     await new Promise((resolve) => setTimeout(resolve, 100));
+    // A refused socket would make connect() reject
     const replacement = await connect(ana);
-    // A refused socket connects and is closed by the server right after
-    await new Promise((resolve) => setTimeout(resolve, SILENCE_MS));
 
     expect(replacement.connected).toBe(true);
   });

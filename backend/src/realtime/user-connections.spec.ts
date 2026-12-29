@@ -69,4 +69,13 @@ describe('UserConnections', () => {
 
     expect(open(ANA, MAX_SOCKETS_PER_USER + 1)).toBe(MAX_SOCKETS_PER_USER);
   });
+  it('isFull only looks: it never takes a place', () => {
+    open(ANA, MAX_SOCKETS_PER_USER - 1);
+
+    expect(connections.isFull(ANA)).toBe(false);
+    expect(connections.isFull(ANA)).toBe(false);
+    // The last place is still free after looking twice
+    expect(connections.tryAcquire(ANA)).toBe(true);
+    expect(connections.isFull(ANA)).toBe(true);
+  });
 });
