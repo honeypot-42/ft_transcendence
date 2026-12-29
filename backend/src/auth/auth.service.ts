@@ -18,10 +18,8 @@ const BCRYPT_SALT_ROUNDS = 12;
 // PostgreSQL error code when a UNIQUE column gets a repeated value
 const UNIQUE_VIOLATION = '23505';
 // Compared when the email does not exist, so both cases take the same time
-const DUMMY_HASH = bcrypt.hashSync(
-  'dummy-password-for-timing',
-  BCRYPT_SALT_ROUNDS,
-);
+const DUMMY_HASH =
+  '$2b$12$s54MeJeKLD6gCJE27jaDkuqzSFjIhlaDBhOVqF189aipLhPrqQIKG';
 
 export type TokenPayload = { sub: string; type: 'access' | 'refresh' };
 
@@ -116,8 +114,14 @@ export class AuthService {
     const payload = await this.verifyRefreshToken(refreshToken).catch(
       () => null,
     );
-    if (payload) {
-      await this.usersService.setRefreshTokenHash(payload.sub, null);
+    if (!payload) {
+      return;
+    }
+    const user = await this.usersService.findByIdWithRefreshTokenHash(
+      payload.sub,
+    );
+    if (user?.refreshTokenHash === hashToken(refreshToken)) {
+      await this.usersService.setRefreshTokenHash(user.id, null);
     }
   }
 

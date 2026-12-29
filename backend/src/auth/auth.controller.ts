@@ -27,7 +27,6 @@ const TOKEN_COOKIE_OPTIONS: CookieOptions = {
 const readCookie = (req: Request, name: string): string | undefined =>
   (req.cookies as Record<string, string | undefined>)[name];
 
-@Public()
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -36,11 +35,13 @@ export class AuthController {
   ) {}
 
   // POST answers 201 Created by default
+  @Public()
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(
@@ -57,6 +58,7 @@ export class AuthController {
     return { user };
   }
 
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.NO_CONTENT)
   async refresh(
@@ -70,6 +72,7 @@ export class AuthController {
     this.setTokenCookie(res, 'refresh_token', refreshToken);
   }
 
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(
