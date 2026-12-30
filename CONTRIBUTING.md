@@ -297,8 +297,13 @@ use would go unnoticed until someone opens a PR. Dependabot covers that gap:
 Dependabot PRs get no special treatment: they run the same CI and need one
 approval like any other PR. Nothing is merged automatically. The DevOps owner
 (P2) reviews them; frontend updates also need a look from the frontend team.
-Before approving, read the changelog of every major update. If you close a
-Dependabot PR, it will not propose that version again.
+Before approving, read the changelog of every major update.
+
+Majors of the agreed stack (NestJS, React, TypeScript, Tailwind, Node) are
+listed under `ignore` in `dependabot.yml`, so Dependabot does not propose them.
+To upgrade one, open its own issue, move all the related packages in a single
+PR and update the `ignore` rule there. To reject any other version for good,
+add an `ignore` rule: closing the PR is not always enough.
 
 Dependabot only reads `dependabot.yml` from the default branch (`main`), so
 changes to it take effect after the next release.
