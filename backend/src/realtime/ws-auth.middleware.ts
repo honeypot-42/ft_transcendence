@@ -1,13 +1,13 @@
 import { Logger, UnauthorizedException } from '@nestjs/common';
 import { parse } from 'cookie';
-import type {
-  DefaultEventsMap,
-  ExtendedError,
-  Server,
-  Socket,
-} from 'socket.io';
+import type { ExtendedError, Server, Socket } from 'socket.io';
 import { AuthService } from '../auth/auth.service';
 import type { UserRole } from '../users/entities/user.entity';
+import type {
+  ClientToServerEvents,
+  InterServerEvents,
+  ServerToClientEvents,
+} from './realtime.events';
 
 // What the handshake leaves in socket.data for the rest of the gateway.
 // Only what the gateway needs, never the User entity: it carries hashes.
@@ -16,16 +16,19 @@ export interface SocketData {
   expiresAt: Date;
 }
 
+// Typed with the event maps: socket.emit / server.to(...).emit only accept
+// the events in ServerToClientEvents, with their data
 export type AuthenticatedSocket = Socket<
-  DefaultEventsMap,
-  DefaultEventsMap,
-  DefaultEventsMap,
+  ClientToServerEvents,
+  ServerToClientEvents,
+  InterServerEvents,
   SocketData
 >;
+
 export type AuthenticatedServer = Server<
-  DefaultEventsMap,
-  DefaultEventsMap,
-  DefaultEventsMap,
+  ClientToServerEvents,
+  ServerToClientEvents,
+  InterServerEvents,
   SocketData
 >;
 
