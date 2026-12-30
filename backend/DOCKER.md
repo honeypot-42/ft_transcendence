@@ -48,12 +48,13 @@ vulnerabilities, plus the source code).
 
 ### Hot reload in `dev`
 
-`docker-compose.dev.yml` mounts two volumes on the `backend` service:
+`docker-compose.dev.yml` mounts three volumes on the `backend` service:
 
 ```yaml
 volumes:
   - ./backend:/app        # bind mount: /app in the container IS your backend/ folder
   - /app/node_modules     # anonymous volume: keeps the image's node_modules
+  - avatars_data:/data/avatars   # named volume: the avatars survive a rebuild
 ```
 
 - Saving a file on the host changes it inside the container at once, and
@@ -117,6 +118,7 @@ docker compose -f docker-compose.dev.yml --env-file .env.example config -q
 | No `--chown` on `COPY --from=build` | Same reason: `node` only needs to read `dist/` |
 | `USER node` also in `dev` | Otherwise `nest start --watch` writes `backend/dist/` on the host as root, and deleting it needs `sudo`. Works because `node` is uid 1000, the usual uid of the first user on Linux |
 | `chown node:node /app` in `dev` | Lets `node` write in `/app` when the image runs without the bind mount. With the bind mount, the host folder's permissions apply |
+| `/data/avatars` owned by `node` in `dev` and `prod` | A new named volume copies the owner of the folder. Without the `chown` it would belong to root and `node` could not save the avatars |
 | `CMD` in JSON (exec) form | Required by hadolint (DL3025) |
 | `CMD ["node", "dist/main"]` in `prod`, not `npm run start:prod` | `node` is PID 1 and gets `SIGTERM` from `docker stop` directly. With `npm` in front the signal may not arrive and the container waits 10 s before being killed. Being PID 1 is not enough: Linux ignores signals sent to PID 1 unless the process handles them, so `main.ts` calls `app.enableShutdownHooks()` to handle `SIGTERM` (close connections, then exit) |
 
