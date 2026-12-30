@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../../auth/auth-context';
+import { Avatar } from '../Avatar';
 
 interface NavItem {
   label: string;
@@ -94,6 +95,18 @@ export function AppLayout() {
 
         {/* Collapse / Expand Toggle Button */}
         <div className="p-3 border-t border-border space-y-1">
+          {user && (
+            <div
+              className={`flex items-center gap-3 px-2 py-2 text-sm font-medium text-primary ${
+                isCollapsed ? 'justify-center' : ''
+              }`}
+            >
+              <Avatar user={user} />
+              {!isCollapsed && (
+                <span className="truncate">{user.display_name ?? user.username}</span>
+              )}
+            </div>
+          )}
           {user ? (
             <button
               type="button"
