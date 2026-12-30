@@ -17,6 +17,7 @@ function validEnv(): Record<string, string> {
     NODE_ENV: 'test',
     PORT: '3001',
     DOMAIN: 'localhost',
+    AVATARS_DIR: '/tmp',
     DATABASE_URL: `postgresql://sentinel_test:${dbPassword}@localhost:5432/sentinel_test`,
     POSTGRES_USER: 'sentinel_test',
     POSTGRES_PASSWORD: dbPassword,
@@ -184,6 +185,7 @@ describe('configSchema', () => {
 
   describe('required variables', () => {
     it.each([
+      'AVATARS_DIR',
       'DATABASE_URL',
       'POSTGRES_USER',
       'POSTGRES_PASSWORD',
@@ -237,7 +239,12 @@ describe('ConfigModule.forRoot', () => {
     // appConfig.KEY is the injection token created by registerAs('app')
     const app = moduleRef.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
-    expect(app).toEqual({ nodeEnv: 'test', port: 4000, domain: 'localhost' });
+    expect(app).toEqual({
+      nodeEnv: 'test',
+      port: 4000,
+      domain: 'localhost',
+      avatarsDir: '/tmp',
+    });
   });
 
   it('injects jwtConfig with the values from the env', async () => {
