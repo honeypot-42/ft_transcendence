@@ -9,7 +9,7 @@ import { ApiError } from '../lib/api';
 import { registerSchema, type RegisterForm } from '../lib/auth-schemas';
 
 export function RegisterPage() {
-  const { createAccount } = useAuth();
+  const { createAccount, login } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const {
@@ -22,13 +22,23 @@ export function RegisterPage() {
     setError(null);
     try {
       await createAccount(username, email, password);
-      navigate('/map', { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError('That username or email is already in use');
+      } else if (err instanceof ApiError && err.status === 429) {
+        setError('Too many attempts. Wait a minute and try again.');
       } else {
         setError('Something went wrong. Try again.');
       }
+      return;
+    }
+
+    try {
+      await login(email, password);
+      navigate('/map', { replace: true });
+    } catch {
+      // The account already exists: trying to register again would fail
+      navigate('/login', { replace: true });
     }
   };
 
