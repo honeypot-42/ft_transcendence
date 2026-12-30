@@ -21,7 +21,7 @@ export function AuthField({ label, type, autoComplete, error, registration }: Au
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-accent"
+        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-primary outline-hidden focus:border-accent"
         {...registration}
       />
       {error && (
