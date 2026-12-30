@@ -4,13 +4,21 @@ import {
   Get,
   NotFoundException,
   Param,
+  ParseFilePipe,
   Patch,
+  Post,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AvatarsService } from './avatars.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsernameParamDto } from './dto/username-param.dto';
 import { User, UserRole } from './entities/user.entity';
 import { UsersService } from './users.service';
+
+const MB = 1024 * 1024;
 
 type OwnProfile = {
   id: string;
@@ -54,7 +62,10 @@ const toPublicProfile = (user: User): PublicProfile => ({
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly avatarsService: AvatarsService,
+  ) {}
 
   @Get('me')
   me(@CurrentUser() user: User): OwnProfile {
@@ -72,6 +83,19 @@ export class UsersController {
       dto.current_password,
     );
     return toOwnProfile(updated);
+  }
+
+  // Only a safety net for the memory: AvatarsService checks the real limit
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('avatar', { limits: { fileSize: 6 * MB, files: 1 } }),
+  )
+  async uploadAvatar(
+    @CurrentUser() user: User,
+    @UploadedFile(new ParseFilePipe())
+    file: { buffer: Buffer },
+  ): Promise<OwnProfile> {
+    return toOwnProfile(await this.avatarsService.replace(user, file.buffer));
   }
 
   @Get(':username')

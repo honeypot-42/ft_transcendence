@@ -54,6 +54,11 @@ export class UsersService {
     await this.usersRepository.update(id, { refreshTokenHash: hash });
   }
 
+  async setAvatarUrl(id: string, avatarUrl: string): Promise<User> {
+    await this.usersRepository.update(id, { avatarUrl });
+    return this.usersRepository.findOneByOrFail({ id });
+  }
+
   // undefined leaves a column as it is, null empties it
   async updateProfile(
     user: User,

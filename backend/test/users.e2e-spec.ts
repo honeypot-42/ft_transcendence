@@ -7,6 +7,10 @@ import { configureApp } from './../src/app.setup';
 
 const ME = '/api/v1/users/me';
 const PASSWORD = 'correct horse battery';
+const MB = 1024 * 1024;
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+const JPEG = Buffer.from('ffd8ffe0', 'hex');
+const WEBP = Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1');
 
 describe('Users (e2e)', () => {
   let app: NestExpressApplication;
@@ -44,6 +48,12 @@ describe('Users (e2e)', () => {
       .set('Cookie', cookie);
   const patchMe = (cookie: string, body: object) =>
     request(app.getHttpServer()).patch(ME).set('Cookie', cookie).send(body);
+
+  const upload = (cookie: string, file: Buffer, filename: string) =>
+    request(app.getHttpServer())
+      .post(`${ME}/avatar`)
+      .set('Cookie', cookie)
+      .attach('avatar', file, filename);
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -216,6 +226,89 @@ describe('Users (e2e)', () => {
       const res = await getMe(cookie).expect(200);
       expect(res.body).toMatchObject({ display_name: 'Ana', bio: 'Hi' });
     });
+  });
+
+  describe('POST /users/me/avatar', () => {
+    it('returns 401 without a cookie', () => {
+      return request(app.getHttpServer()).post(`${ME}/avatar`).expect(401);
+    });
+
+    it.each([
+      ['png', 'image/png', PNG],
+      ['jpg', 'image/jpeg', JPEG],
+      ['webp', 'image/webp', WEBP],
+    ])('saves a %s and shows it', async (extension, type, file) => {
+      const { cookie, username } = await signUp();
+
+      // The name lies on purpose: only the content counts
+      const res = await upload(cookie, file, 'photo.txt').expect(201);
+
+      const { avatar_url } = res.body as { avatar_url: string };
+      expect(avatar_url).toMatch(
+        new RegExp(`^/api/v1/avatars/[0-9a-f-]{36}\\.${extension}$`),
+      );
+      const image = await request(app.getHttpServer())
+        .get(avatar_url)
+        .expect(200)
+        .expect('Content-Type', type);
+      expect(image.body).toEqual(file);
+      const profile = await getUser(cookie, username).expect(200);
+      expect(profile.body).toMatchObject({ avatar_url });
+    });
+
+    it('deletes the old avatar when a new one arrives', async () => {
+      const { cookie } = await signUp();
+      const first = await upload(cookie, PNG, 'a.png').expect(201);
+      const old = (first.body as { avatar_url: string }).avatar_url;
+
+      await upload(cookie, JPEG, 'b.jpg').expect(201);
+
+      await request(app.getHttpServer()).get(old).expect(404);
+    });
+
+    it.each([
+      ['an svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')],
+      ['a text called .png', Buffer.from('hello')],
+      ['an empty file', Buffer.alloc(0)],
+      ['2 MB and 1 byte', Buffer.concat([PNG, Buffer.alloc(2 * MB - 7)])],
+      ['5 MB', Buffer.concat([PNG, Buffer.alloc(5 * MB - 8)])],
+    ])('returns 400 with %s', async (_name, file) => {
+      const { cookie } = await signUp();
+
+      await upload(cookie, file, 'photo.png').expect(400);
+
+      const res = await getMe(cookie).expect(200);
+      expect(res.body).toMatchObject({ avatar_url: null });
+    });
+
+    it('accepts a file of exactly 2 MB', async () => {
+      const { cookie } = await signUp();
+      const file = Buffer.concat([PNG, Buffer.alloc(2 * MB - 8)]);
+
+      await upload(cookie, file, 'photo.png').expect(201);
+    });
+
+    it('returns 400 without a file', async () => {
+      const { cookie } = await signUp();
+
+      await request(app.getHttpServer())
+        .post(`${ME}/avatar`)
+        .set('Cookie', cookie)
+        .expect(400);
+    });
+  });
+
+  describe('GET /avatars/:name', () => {
+    it.each([['nothing.png'], ['..%2f..%2fpackage.json'], ['%00.png']])(
+      'never shows %s',
+      async (name) => {
+        const res = await request(app.getHttpServer()).get(
+          `/api/v1/avatars/${name}`,
+        );
+
+        expect([400, 403, 404]).toContain(res.status);
+      },
+    );
   });
 
   describe('GET /users/:username', () => {

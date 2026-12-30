@@ -102,8 +102,10 @@ backend/
 │   │
 │   ├── users/                     # [P5] User management and profiles
 │   │   ├── users.module.ts
-│   │   ├── users.controller.ts    # Routes: GET /users/me, PATCH /users/me
-│   │   └── users.service.ts       # Logic: user CRUD, avatar upload
+│   │   ├── users.controller.ts    # Routes: GET and PATCH /users/me, POST /users/me/avatar, GET /users/:username
+│   │   ├── users.service.ts       # Logic: user CRUD
+│   │   ├── avatars.controller.ts  # Route: GET /avatars/:name
+│   │   └── avatars.service.ts     # Logic: avatar upload
 │   │
 │   ├── attacks/                   # [P2] Honeypot attack data
 │   │   ├── attacks.module.ts
