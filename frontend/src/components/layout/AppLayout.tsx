@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/auth-context';
 import { Avatar } from '../Avatar';
+import { LegalLinks } from './LegalLinks';
 
 interface NavItem {
   label: string;
@@ -165,14 +166,7 @@ export function AppLayout() {
 
         <footer className="h-footer border-t border-border bg-surface-elevated px-page flex items-center justify-between text-xs text-muted">
           <span className="font-mono">SENTINEL v0.1</span>
-          <nav aria-label="Legal" className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-primary transition-colors">
-              Privacy Policy
-            </Link>
-            <Link to="/terms" className="hover:text-primary transition-colors">
-              Terms of Service
-            </Link>
-          </nav>
+          <LegalLinks />
         </footer>
       </div>
     </div>
