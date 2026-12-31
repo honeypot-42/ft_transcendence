@@ -7,10 +7,14 @@ import { io } from 'socket.io-client';
 import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
+import { AuthService } from './../src/auth/auth.service';
 import { RealtimeGateway } from './../src/realtime/realtime.gateway';
 
 // setup-env.ts sets DOMAIN=localhost
 const ORIGIN = 'https://localhost';
+
+// Extra "connect" packets sent through one connection
+const FLOOD_SIZE = 500;
 
 /*
  * The real handshake, end to end: real Socket.io client, real HTTP server,
@@ -134,6 +138,69 @@ describe('WebSocket handshake (e2e)', () => {
 
       expect(mine?.data.user.id).toBe(userId);
       expect(mine?.data.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    } finally {
+      socket.close();
+    }
+  });
+
+  it('checks the token once when a connection repeats the handshake', async () => {
+    const verify = jest.spyOn(app.get(AuthService), 'verifyAccessToken');
+    const socket = io(url, {
+      transports: ['websocket'],
+      extraHeaders: { origin: ORIGIN, cookie: `access_token=${accessToken}` },
+      reconnection: false,
+      forceNew: true,
+    });
+
+    try {
+      const closed = new Promise<string>((resolve) =>
+        socket.io.on('close', resolve),
+      );
+      // The client already sends its own connect packet. These go straight
+      // to the connection: '0' is CONNECT, and the engine adds the '4'
+      // (message) in front, so the server reads "40".
+      socket.io.on('open', () => {
+        for (let i = 0; i < FLOOD_SIZE; i++) {
+          socket.io.engine.send('0');
+        }
+      });
+
+      const reason = await closed;
+      expect(verify.mock.calls.length).toBeLessThanOrEqual(1);
+      // 'transport close': the server closed it, not the client
+      expect(reason).toBe('transport close');
+    } finally {
+      socket.close();
+      verify.mockRestore();
+    }
+  });
+
+  it('lets the same client reconnect after a disconnect', async () => {
+    const socket = io(url, {
+      transports: ['websocket'],
+      extraHeaders: { origin: ORIGIN, cookie: `access_token=${accessToken}` },
+      reconnection: false,
+      forceNew: true,
+    });
+    const connected = () =>
+      new Promise<void>((resolve, reject) => {
+        socket.once('connect', () => resolve());
+        socket.once('connect_error', reject);
+      });
+
+    try {
+      await connected();
+      // What happens when the token expires: the server disconnects, the
+      // client refreshes the cookie and calls connect() on the same socket
+      const disconnected = new Promise<string>((resolve) =>
+        socket.once('disconnect', resolve),
+      );
+      app.get(RealtimeGateway).server.in(socket.id!).disconnectSockets(true);
+      await expect(disconnected).resolves.toBe('io server disconnect');
+
+      const again = connected();
+      socket.connect();
+      await expect(again).resolves.toBeUndefined();
     } finally {
       socket.close();
     }
