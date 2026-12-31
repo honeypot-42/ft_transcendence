@@ -15,6 +15,7 @@ import {
   disconnectWhenSessionExpires,
 } from './ws-auth.middleware';
 import { limitIncomingEvents } from './ws-rate-limit';
+import { createSingleHandshakeMiddleware } from './ws-single-handshake';
 import type {
   AuthenticatedServer,
   AuthenticatedSocket,
@@ -63,6 +64,9 @@ export class RealtimeGateway
   // Runs once, when the Socket.io server is created and before any client
   // can connect, so no connection ever skips the middleware
   afterInit(server: AuthenticatedServer): void {
+    // First, before the auth middleware: that one waits for the database, so
+    // repeated handshakes have to be stopped before they reach it
+    server.use(createSingleHandshakeMiddleware(this.logger));
     server.use(
       createWsAuthMiddleware(this.authService, `https://${this.app.domain}`),
     );
