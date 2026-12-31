@@ -40,6 +40,9 @@ export class User {
   })
   refreshTokenHash!: string | null;
 
+  @Column({ name: 'display_name', type: 'varchar', length: 50, nullable: true })
+  displayName!: string | null;
+
   @Column({ name: 'avatar_url', type: 'varchar', length: 255, nullable: true })
   avatarUrl!: string | null;
 

@@ -143,8 +143,10 @@ backend/
 │   │
 │   ├── users/                     # [P5] User management and profiles
 │   │   ├── users.module.ts
-│   │   ├── users.controller.ts    # Routes: GET /users/me, PATCH /users/me
-│   │   └── users.service.ts       # Logic: user CRUD, avatar upload
+│   │   ├── users.controller.ts    # Routes: GET and PATCH /users/me, POST /users/me/avatar, GET /users/:username
+│   │   ├── users.service.ts       # Logic: user CRUD
+│   │   ├── avatars.controller.ts  # Route: GET /avatars/:name
+│   │   └── avatars.service.ts     # Logic: avatar upload
 │   │
 │   ├── attacks/                   # [P2] Honeypot attack data
 │   │   ├── attacks.module.ts
@@ -239,6 +241,7 @@ these variables from `docker-compose.dev.yml`, which reads them from `.env`:
 | Variable | Source in `.env` | Purpose |
 |----------|------------------|---------|
 | `NODE_ENV`, `PORT` | set by compose | Runtime mode and internal port (default `3001`) |
+| `AVATARS_DIR` | set by compose | Folder where the avatars are saved |
 | `JWT_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | same names (optional: default `15m` / `7d`) | Sign and expire the access and refresh tokens |
 | `DATABASE_URL` | built by compose from `POSTGRES_*` | PostgreSQL connection string |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | same names | PostgreSQL credentials |

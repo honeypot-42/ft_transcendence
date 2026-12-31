@@ -39,6 +39,7 @@ networks:
 # ─── Volumes ─────────────────────────────────────────────────────────────────
 volumes:
   postgres_data:
+  avatars_data:     # profile pictures uploaded by the users
   elasticsearch_data:
   logstash_data:    # sincedb: how far Logstash has read each log file
   honeypot_logs:    # simulator writes, logstash reads (read-only)
@@ -117,12 +118,15 @@ services:
     ulimits: *no-core-dumps
     expose:
       - "3001"
+    volumes:
+      - avatars_data:/data/avatars
     environment:
       # production: the config schema requires an Elasticsearch password of 32+ characters
       - NODE_ENV=production
       - PORT=3001
       # Same value Nginx uses: the WebSocket handshake checks Origin against it
       - DOMAIN=${DOMAIN:-localhost}
+      - AVATARS_DIR=/data/avatars
       - JWT_SECRET=${JWT_SECRET}
       - JWT_ACCESS_EXPIRES_IN=${JWT_ACCESS_EXPIRES_IN:-15m}
       - JWT_REFRESH_EXPIRES_IN=${JWT_REFRESH_EXPIRES_IN:-7d}

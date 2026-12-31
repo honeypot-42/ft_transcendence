@@ -14,6 +14,7 @@ export const appConfig = registerAs('app', () => ({
   // Public name Nginx serves the app under: the WebSocket handshake only
   // accepts connections whose Origin is https://<domain>
   domain: requireEnv('DOMAIN'),
+  avatarsDir: requireEnv('AVATARS_DIR'),
 }));
 
 export const databaseConfig = registerAs('database', () => ({

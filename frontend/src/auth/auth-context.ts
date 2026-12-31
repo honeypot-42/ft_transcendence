@@ -5,6 +5,8 @@ export interface User {
   username: string;
   email: string;
   role: 'admin' | 'analyst' | 'viewer';
+  display_name: string | null;
+  avatar_url: string | null;
 }
 
 export interface Auth {
