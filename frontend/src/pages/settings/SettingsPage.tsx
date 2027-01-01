@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Link, Outlet, useMatch } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { SettingsNav } from './SettingsNav';
@@ -20,7 +21,9 @@ export function SettingsPage() {
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Back
           </Link>
-          <Outlet />
+          <Suspense fallback={<p className="text-sm text-secondary">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>
