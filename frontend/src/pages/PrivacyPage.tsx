@@ -2,7 +2,7 @@ import { LegalPage, LegalSection } from '../components/layout/LegalPage';
 
 export function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="31 December 2026">
+    <LegalPage title="Privacy Policy" updated="1 January 2027">
       <LegalSection title="1. Who we are">
         <p>
           SENTINEL is an educational project made by five students of 42 Madrid. We run decoy
@@ -15,7 +15,7 @@ export function PrivacyPage() {
         <p>When you create an account and use SENTINEL, we store:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Your username, email and role.</li>
-          <li>Your password as a bcrypt hash. We never store the password itself.</li>
+          <li>A protected version of your password. We never store the password itself.</li>
           <li>Your display name, bio and avatar, if you add them.</li>
           <li>Your contacts, messages and notifications, if you use those features.</li>
         </ul>
