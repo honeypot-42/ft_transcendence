@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Shield } from 'lucide-react';
+import { LegalLinks } from '../layout/LegalLinks';
 
 interface AuthCardProps {
   title: string;
@@ -9,7 +10,7 @@ interface AuthCardProps {
 
 export function AuthCard({ title, error, children }: AuthCardProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface p-page text-primary">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-surface p-page text-primary">
       <section className="w-full max-w-sm space-y-6 rounded-xl border border-border bg-surface-card p-card shadow-token-sm">
         <header className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent/30 bg-accent-subtle text-accent">
@@ -27,6 +28,9 @@ export function AuthCard({ title, error, children }: AuthCardProps) {
         )}
         {children}
       </section>
+      <footer>
+        <LegalLinks />
+      </footer>
     </div>
   );
 }
