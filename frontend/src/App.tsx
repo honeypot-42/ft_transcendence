@@ -11,6 +11,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TermsPage } from './pages/TermsPage';
 import { ComingSoon } from './pages/settings/ComingSoon';
+import { SettingsIndex } from './pages/settings/SettingsIndex';
 import { SettingsPage } from './pages/settings/SettingsPage';
 
 export function App() {
@@ -28,7 +29,7 @@ export function App() {
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />}>
-              <Route index element={<Navigate to="profile" replace />} />
+              <Route index element={<SettingsIndex />} />
               <Route path="profile" element={<ComingSoon title="Profile" />} />
               <Route path="security" element={<ComingSoon title="Security" />} />
               <Route path="data" element={<ComingSoon title="My data" />} />
