@@ -30,7 +30,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppLayout() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 1024);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
