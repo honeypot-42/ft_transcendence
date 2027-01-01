@@ -10,6 +10,8 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TermsPage } from './pages/TermsPage';
+import { ComingSoon } from './pages/settings/ComingSoon';
+import { SettingsPage } from './pages/settings/SettingsPage';
 
 export function App() {
   return (
@@ -25,6 +27,14 @@ export function App() {
             <Route path="/alerts" element={<AlertsPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/settings" element={<SettingsPage />}>
+              <Route index element={<Navigate to="profile" replace />} />
+              <Route path="profile" element={<ComingSoon title="Profile" />} />
+              <Route path="security" element={<ComingSoon title="Security" />} />
+              <Route path="data" element={<ComingSoon title="My data" />} />
+              <Route path="api-keys" element={<ComingSoon title="API keys" />} />
+              <Route path="preferences" element={<ComingSoon title="Preferences" />} />
+            </Route>
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<Navigate to="/map" replace />} />
