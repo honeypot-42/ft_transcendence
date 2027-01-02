@@ -14,6 +14,12 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Keyboard focus, in the focus color of the palette */
+  :focus-visible {
+    outline: 2px solid var(--accent-sea);
+    outline-offset: 2px;
+  }
+
   button:not(:disabled) {
     cursor: pointer;
   }
