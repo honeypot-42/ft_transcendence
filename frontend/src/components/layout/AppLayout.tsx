@@ -9,6 +9,7 @@ import {
   LogOut,
   Map,
   MessageSquare,
+  Settings,
   Shield,
   User,
 } from 'lucide-react';
@@ -30,7 +31,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function AppLayout() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.innerWidth < 1024);
   const [logoutFailed, setLogoutFailed] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -102,6 +103,24 @@ export function AppLayout() {
                 <span className="truncate">{user.display_name ?? user.username}</span>
               )}
             </div>
+          )}
+          {user && (
+            <NavLink
+              to="/settings"
+              title={isCollapsed ? 'Settings' : undefined}
+              className={({ isActive }) =>
+                `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+                  isCollapsed ? 'justify-center' : ''
+                } ${
+                  isActive
+                    ? 'bg-accent-subtle text-accent'
+                    : 'text-secondary hover:bg-surface-hover hover:text-primary'
+                }`
+              }
+            >
+              <Settings className="h-4 w-4 shrink-0" />
+              {!isCollapsed && <span>Settings</span>}
+            </NavLink>
           )}
           {user ? (
             <button
