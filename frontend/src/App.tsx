@@ -4,6 +4,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { AlertsPage } from './pages/AlertsPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { ChatPage } from './pages/ChatPage';
+import { DevComponentsPage } from './pages/DevComponentsPage';
 import { LoginPage } from './pages/LoginPage';
 import { MapPage } from './pages/MapPage';
 import { PrivacyPage } from './pages/PrivacyPage';
@@ -27,6 +28,7 @@ export function App() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/dev/components" element={<DevComponentsPage />} />
             <Route path="*" element={<Navigate to="/map" replace />} />
           </Route>
         </Routes>
