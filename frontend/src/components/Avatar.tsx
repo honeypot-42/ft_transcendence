@@ -23,7 +23,7 @@ export function Avatar({ user }: AvatarProps) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/30 bg-accent-subtle text-sm font-semibold text-accent"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-sm font-semibold text-t1"
     >
       {initials(user.display_name ?? user.username)}
     </span>
