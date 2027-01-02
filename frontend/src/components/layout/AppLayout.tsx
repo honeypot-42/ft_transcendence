@@ -47,26 +47,26 @@ export function AppLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-primary flex">
+    <div className="min-h-screen bg-page text-t1 flex">
       {/* Persistent Left Sidebar */}
       <aside
         aria-label="Primary Navigation"
-        className={`sticky top-0 h-screen shrink-0 bg-surface-elevated border-r border-border flex flex-col justify-between transition-all duration-200 ${
+        className={`sticky top-0 h-screen shrink-0 bg-panel border-r border-line flex flex-col justify-between transition-[width] duration-(--duration-base) ${
           isCollapsed ? 'w-sidebar-collapsed' : 'w-sidebar-expanded'
         }`}
       >
         {/* Brand Header & Navigation Links */}
         <div className="flex flex-col gap-6 p-3">
           <div className="flex items-center gap-3 px-2 pt-2">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent border border-accent/30">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xs bg-raised text-t1 border border-line">
               <Shield className="h-5 w-5" />
             </div>
             {!isCollapsed && (
               <div className="flex flex-col overflow-hidden">
-                <span className="font-mono text-sm font-semibold tracking-wider text-primary">
+                <span className="font-mono text-sm font-semibold tracking-wider text-t1">
                   SENTINEL
                 </span>
-                <span className="text-xs text-muted truncate">Threat Monitor</span>
+                <span className="text-xs text-t3 truncate">Threat Monitor</span>
               </div>
             )}
           </div>
@@ -78,13 +78,9 @@ export function AppLayout() {
                 to={to}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                  `flex items-center gap-3 rounded-xs px-3 py-2.5 text-sm font-medium transition-colors ${
                     isCollapsed ? 'justify-center' : ''
-                  } ${
-                    isActive
-                      ? 'bg-accent-subtle text-accent shadow-token-sm'
-                      : 'text-secondary hover:bg-surface-hover hover:text-primary'
-                  }`
+                  } ${isActive ? 'bg-active text-t1' : 'text-t2 hover:bg-hover hover:text-t1'}`
                 }
               >
                 <Icon className="h-5 w-5 shrink-0" />
@@ -95,10 +91,10 @@ export function AppLayout() {
         </div>
 
         {/* Collapse / Expand Toggle Button */}
-        <div className="p-3 border-t border-border space-y-1">
+        <div className="p-3 border-t border-line space-y-1">
           {user && (
             <div
-              className={`flex items-center gap-3 px-2 py-2 text-sm font-medium text-primary ${
+              className={`flex items-center gap-3 px-2 py-2 text-sm font-medium text-t1 ${
                 isCollapsed ? 'justify-center' : ''
               }`}
             >
@@ -131,7 +127,7 @@ export function AppLayout() {
               type="button"
               onClick={handleLogout}
               title={isCollapsed ? `Sign out ${user.username}` : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-colors ${
+              className={`flex w-full items-center gap-3 rounded-xs px-3 py-2 text-sm font-medium text-t2 hover:bg-hover hover:text-t1 transition-colors ${
                 isCollapsed ? 'justify-center' : ''
               }`}
             >
@@ -142,7 +138,7 @@ export function AppLayout() {
             <Link
               to="/login"
               title={isCollapsed ? 'Sign in' : undefined}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-colors ${
+              className={`flex w-full items-center gap-3 rounded-xs px-3 py-2 text-sm font-medium text-t2 hover:bg-hover hover:text-t1 transition-colors ${
                 isCollapsed ? 'justify-center' : ''
               }`}
             >
@@ -154,7 +150,7 @@ export function AppLayout() {
             type="button"
             onClick={() => setIsCollapsed((prev) => !prev)}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-secondary hover:bg-surface-hover hover:text-primary transition-colors"
+            className="flex w-full items-center justify-center gap-2 rounded-xs px-3 py-2 text-xs font-medium text-t2 hover:bg-hover hover:text-t1 transition-colors"
           >
             {isCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -174,7 +170,7 @@ export function AppLayout() {
           {logoutFailed && (
             <p
               role="alert"
-              className="mb-4 rounded-lg border border-status-error/40 px-3 py-2 text-sm text-status-error"
+              className="mb-4 rounded-xs border border-error/40 px-3 py-2 text-sm text-error"
             >
               Could not sign out. You are still signed in. Try again.
             </p>
@@ -182,13 +178,13 @@ export function AppLayout() {
           <Outlet />
         </main>
 
-        <footer className="h-footer border-t border-border bg-surface-elevated px-page flex items-center justify-between text-xs text-muted">
+        <footer className="h-footer border-t border-line bg-panel px-page flex items-center justify-between text-xs text-t3">
           <span className="font-mono">SENTINEL v0.1</span>
           <nav aria-label="Legal" className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-primary transition-colors">
+            <Link to="/privacy" className="hover:text-t1 transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/terms" className="hover:text-primary transition-colors">
+            <Link to="/terms" className="hover:text-t1 transition-colors">
               Terms of Service
             </Link>
           </nav>

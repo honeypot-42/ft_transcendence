@@ -69,14 +69,14 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+          className="w-full rounded-xs bg-active px-3 py-2 text-sm font-medium text-t1 hover:bg-hover disabled:opacity-60"
         >
           {isSubmitting ? 'Creating account…' : 'Create account'}
         </button>
       </form>
-      <p className="text-sm text-secondary">
+      <p className="text-sm text-t2">
         Already have an account?{' '}
-        <Link to="/login" className="text-accent hover:underline">
+        <Link to="/login" className="text-t1 underline">
           Sign in
         </Link>
       </p>
