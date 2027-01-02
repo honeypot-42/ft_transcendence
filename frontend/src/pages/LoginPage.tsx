@@ -54,14 +54,14 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+          className="w-full rounded-xs bg-active px-3 py-2 text-sm font-medium text-t1 hover:bg-hover disabled:opacity-60"
         >
           {isSubmitting ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="text-sm text-secondary">
+      <p className="text-sm text-t2">
         No account yet?{' '}
-        <Link to="/register" className="text-accent hover:underline">
+        <Link to="/register" className="text-t1 underline">
           Create one
         </Link>
       </p>
