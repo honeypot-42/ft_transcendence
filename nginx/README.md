@@ -70,6 +70,39 @@ Every container runs with core dumps disabled (`ulimits: core: 0` in both compos
 a crashing process would otherwise write its whole memory, secrets included, to a
 `core.<PID>` file. Those files are also ignored by git, in case one is created outside Docker.
 
+### Development CSP
+
+The policy above is in `conf.d/csp.inc` and is baked into the image. In development,
+`docker-compose.dev.yml` mounts `dev/csp.inc` over it, which adds only two directives:
+
+| Directive | Why |
+|-----------|-----|
+| `script-src 'self' 'sha256-…'` | `@vitejs/plugin-react` adds an inline script to `index.html` (the React Refresh preamble). The hash allows that exact text and nothing else |
+| `worker-src 'self' blob:` | When the dev server restarts, Vite waits for it in a worker created from a `blob:` URL and then reloads the page |
+
+With the self-signed certificate Chrome rejects that worker's connection, so reload the
+page by hand after the dev server restarts. Normal hot reload is not affected.
+
+`'unsafe-inline'` is never used for scripts: it would also allow any injected script.
+
+The hash can change when `@vitejs/plugin-react` is updated. Then `https://localhost` is
+blank and the console shows `can't detect preamble`. With the development stack running,
+calculate it again:
+
+```bash
+curl -sk https://localhost/ | node -e '
+  const html = require("fs").readFileSync(0, "utf8");
+  const script = html.match(/<script type="module">([^]*?)<\/script>/)[1];
+  console.log("sha256-" + require("crypto").createHash("sha256").update(script).digest("base64"));'
+```
+
+Check that the inline script is still only the preamble, put the new value in
+`dev/csp.inc` and recreate the container:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --force-recreate nginx
+```
+
 ## Check it
 
 ```bash
