@@ -286,33 +286,40 @@ it is still in the history. Rotate the secret and ask for help to rewrite the br
 ### Dependabot
 
 CI only runs on pull requests, so a new advisory about a version we already
-use would go unnoticed until someone opens a PR. Dependabot covers that gap:
+use would go unnoticed until someone opens a PR. Dependabot covers that gap,
+and only with alerts: it never opens PRs.
 
-- **Alerts** (Settings → Code security): GitHub checks our lockfiles against
-  its advisory database and lists every match in **Security → Dependabot** as
-  soon as the advisory is published. No PR is needed.
-- **Version updates** (`.github/dependabot.yml`): every Monday it opens PRs
-  against `develop` for npm (`backend/`, `frontend/`), GitHub Actions and the
-  base images of our Dockerfiles. Minor and patch updates come grouped in one
-  PR per ecosystem; each major update gets its own PR. Titles follow the
-  commit convention: `chore(deps): ...` or `chore(deps-dev): ...`.
+- **Alerts are enabled** (Settings → Code security): GitHub checks our
+  lockfiles against its advisory database and lists every match in
+  **Security → Dependabot**. It reads the default branch (`main`), so a package
+  that is only in `develop` is not covered until the next release. The DevOps
+  owner (P2) reviews them.
+- **Version updates are disabled**: there is no `.github/dependabot.yml` on
+  purpose. Every commit in this repository is made by a team member.
 - **Security updates are disabled**: GitHub always opens them against `main`,
-  which breaks our branch flow. A vulnerable version is fixed by the next
-  weekly run, or by hand (`npm audit fix`) if the alert is urgent.
+  which breaks our branch flow.
 
-Dependabot PRs get no special treatment: they run the same CI and need one
-approval like any other PR. Nothing is merged automatically. The DevOps owner
-(P2) reviews them; frontend updates also need a look from the frontend team.
-Before approving, read the changelog of every major update.
+If a Dependabot PR ever appears, close it without merging and move anything
+useful to an issue.
 
-Majors of the agreed stack (NestJS, React, TypeScript, Tailwind, Node) are
-listed under `ignore` in `dependabot.yml`, so Dependabot does not propose them.
-To upgrade one, open its own issue, move all the related packages in a single
-PR and update the `ignore` rule there. To reject any other version for good,
-add an `ignore` rule: closing the PR is not always enough.
+### Updating dependencies
 
-Dependabot only reads `dependabot.yml` from the default branch (`main`), so
-changes to it take effect after the next release.
+Versions are updated by hand: open an issue, then a PR from a team member with
+the usual CI and approval. Use `chore(deps): ...` as the commit message.
+
+- **Vulnerable version**: run `npm audit fix` in its folder, never `--force`.
+- **Minor and patch updates**: group them in a single PR. `npm outdated` lists
+  the npm ones.
+- **Major updates of the agreed stack** (NestJS, React, TypeScript, Tailwind,
+  Node): each one gets its own issue. Read its changelog and move all the
+  related packages together, such as every `@nestjs/*`, or React, React DOM and
+  their types. Node must have the same major in CI, in both Dockerfiles and in
+  `@types/node`.
+- **GitHub Actions**: they are pinned by SHA, and GitHub sends no alerts for
+  actions pinned that way. Check their releases by hand, and change the SHA and
+  the `# vX.Y.Z` comment together.
+- **Docker images**: do not rely on alerts for them either; check their tags by
+  hand. Nginx stays on the stable branch (even minor numbers).
 
 ---
 
