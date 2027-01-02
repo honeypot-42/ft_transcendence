@@ -12,7 +12,7 @@ export function AuthField({ label, type, autoComplete, error, registration }: Au
   const id = registration.name;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-secondary">
+      <label htmlFor={id} className="block text-sm font-medium text-t2">
         {label}
       </label>
       <input
@@ -21,11 +21,11 @@ export function AuthField({ label, type, autoComplete, error, registration }: Au
         autoComplete={autoComplete}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-primary outline-hidden focus:border-accent"
+        className="w-full rounded-xs border border-line-control bg-page px-3 py-2 text-sm text-t1 outline-hidden focus:border-sea"
         {...registration}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs text-status-error">
+        <p id={`${id}-error`} className="text-xs text-error">
           {error}
         </p>
       )}
