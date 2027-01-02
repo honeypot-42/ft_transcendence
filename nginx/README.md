@@ -17,7 +17,7 @@ travels over the internal network.
 |------|----------|-------|
 | `/api/v1/auth/login` | `backend:3001` | 5 requests/min per IP, the 6th gets a `429` |
 | `/api/` | `backend:3001` | REST API and Swagger (`/api/docs`), 20 requests/s per IP |
-| `/socket.io/` | `backend:3001` | WebSocket upgrade, 1 h idle timeout |
+| `/socket.io/` | `backend:3001` | WebSocket upgrade, 5 new connections/s per IP, 1 h idle timeout |
 | `/kibana/` | `kibana:5601` | Kibana login |
 | `/` | `frontend:3000` | React app |
 | `/healthz` | — | Returns `200 ok`, used by the container healthcheck |
